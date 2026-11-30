@@ -11,7 +11,11 @@
   },
   "routes": [
     {
-      "src": "/(index\\.php|\\.htaccess)$",
+      "src": "^/$",
+      "dest": "/api/index.php"
+    },
+    {
+      "src": "^/(.*\\.php|.*\\.htaccess)$",
       "dest": "/api/index.php"
     },
     {
