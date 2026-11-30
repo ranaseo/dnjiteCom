@@ -1,0 +1,38 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.php": {
+      "runtime": "vercel-php@0.7.3",
+      "maxDuration": 60,
+      "includeFiles": "{app,views,database,public}/**"
+    }
+  },
+  "routes": [
+    {
+      "src": "/(index\\.php|\\.htaccess)$",
+      "dest": "/api/index.php"
+    },
+    {
+      "src": "/assets/(.*)",
+      "headers": {
+        "cache-control": "public, max-age=604800"
+      },
+      "continue": true
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/api/index.php"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/cron/courier-sync",
+      "schedule": "*/30 * * * *"
+    }
+  ]
+}

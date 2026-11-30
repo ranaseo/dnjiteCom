@@ -1,0 +1,47 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Core;
+
+final class Middleware
+{
+    public static function handle(string $name, Request $req): void
+    {
+        [$name, $arg] = array_pad(explode(':', $name, 2), 2, null);
+        match ($name) {
+            'auth' => self::auth($req),
+            'guest' => Auth::user() ? redirect('/') : null,
+            'csrf' => self::csrf($req),
+            'perm' => self::perm((string) $arg),
+            default => throw new \LogicException("Unknown middleware $name"),
+        };
+    }
+
+    private static function auth(Request $req): void
+    {
+        if (!Auth::user()) {
+            if ($req->wantsJson()) {
+                throw new HttpError(401, 'লগইন প্রয়োজন');
+            }
+            $_SESSION['_intended'] = $req->path;
+            redirect('/login');
+        }
+        if (!Auth::business() && !str_starts_with($req->path, '/business')) {
+            redirect('/business/select');
+        }
+    }
+
+    private static function csrf(Request $req): void
+    {
+        if ($req->method === 'POST' && !Csrf::check((string) ($req->post['_token'] ?? $req->header('x-csrf-token') ?? ''))) {
+            throw new HttpError(419, 'পেজটির মেয়াদ শেষ হয়েছে। রিফ্রেশ করে আবার চেষ্টা করুন।');
+        }
+    }
+
+    private static function perm(string $permission): void
+    {
+        if (!Auth::can($permission)) {
+            throw new HttpError(403, 'এই কাজের অনুমতি আপনার নেই।');
+        }
+    }
+}

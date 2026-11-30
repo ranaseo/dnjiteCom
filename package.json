@@ -1,0 +1,12 @@
+{
+  "name": "dnjit-ecom",
+  "private": true,
+  "scripts": {
+    "build": "tailwindcss -i resources/app.css -o public/assets/app.css --minify",
+    "watch": "tailwindcss -i resources/app.css -o public/assets/app.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4",
+    "tailwindcss": "^4"
+  }
+}

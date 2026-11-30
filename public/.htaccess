@@ -1,0 +1,12 @@
+# Apache/LiteSpeed: সব রিকোয়েস্ট index.php-তে, আসল ফাইল সরাসরি
+Options -Indexes
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
+</IfModule>
+<IfModule mod_headers.c>
+    <FilesMatch "\.(woff2|css|js)$">
+        Header set Cache-Control "public, max-age=2592000"
+    </FilesMatch>
+</IfModule>

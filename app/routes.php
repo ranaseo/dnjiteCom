@@ -1,0 +1,104 @@
+<?php
+/** @var App\Core\Router $r */
+
+use App\Controllers\AuthController;
+use App\Controllers\CodController;
+use App\Controllers\CourierController;
+use App\Controllers\CronController;
+use App\Controllers\CustomerController;
+use App\Controllers\DashboardController;
+use App\Controllers\ExpenseController;
+use App\Controllers\OrderController;
+use App\Controllers\ProductController;
+use App\Controllers\ReportController;
+use App\Controllers\SettingsController;
+use App\Controllers\UserController;
+use App\Controllers\WebhookController;
+use App\Core\Response;
+
+// স্বাস্থ্য পরীক্ষা (আপটাইম মনিটরের জন্য)
+$r->get('/health', fn() => Response::json(['ok' => true, 'time' => now()]));
+
+// Vercel Cron — CRON_SECRET দিয়ে সুরক্ষিত
+$r->get('/cron/courier-sync', [CronController::class, 'courierSync']);
+
+// webhook — লগইন বা CSRF নেই, কিন্তু প্রতিটার নিজস্ব গোপন টোকেন/সিগনেচার যাচাই হয়
+$r->post('/webhook/steadfast/{token}', [WebhookController::class, 'steadfast']);
+$r->post('/webhook/pathao/{token}', [WebhookController::class, 'pathao']);
+$r->post('/webhook/woocommerce/{token}', [WebhookController::class, 'woocommerce']);
+
+$r->group(['csrf'], function ($r) {
+    $r->get('/login', [AuthController::class, 'showLogin'], ['guest']);
+    $r->post('/login', [AuthController::class, 'login'], ['guest']);
+    $r->get('/register', [AuthController::class, 'showRegister'], ['guest']);
+    $r->post('/register', [AuthController::class, 'register'], ['guest']);
+    $r->post('/logout', [AuthController::class, 'logout']);
+});
+
+$r->group(['auth', 'csrf'], function ($r) {
+    $r->get('/business/select', [AuthController::class, 'selectBusiness']);
+    $r->post('/business/select', [AuthController::class, 'switchBusiness']);
+    $r->post('/business/create', [AuthController::class, 'createBusiness']);
+
+    $r->get('/', [DashboardController::class, 'index']);
+
+    // অর্ডার
+    $r->get('/orders', [OrderController::class, 'index'], ['perm:orders.view']);
+    $r->get('/orders/create', [OrderController::class, 'create'], ['perm:orders.edit']);
+    $r->post('/orders', [OrderController::class, 'store'], ['perm:orders.edit']);
+    $r->post('/orders/parse', [OrderController::class, 'parse'], ['perm:orders.edit']);
+    $r->post('/orders/bulk-status', [OrderController::class, 'bulkStatus'], ['perm:orders.confirm']);
+    $r->get('/orders/{id}', [OrderController::class, 'show'], ['perm:orders.view']);
+    $r->get('/orders/{id}/edit', [OrderController::class, 'edit'], ['perm:orders.edit']);
+    $r->post('/orders/{id}', [OrderController::class, 'update'], ['perm:orders.edit']);
+    $r->post('/orders/{id}/status', [OrderController::class, 'status'], ['perm:orders.confirm']);
+
+    // ফ্রড চেক ও গ্রাহক
+    $r->get('/fraud', [CustomerController::class, 'fraud'], ['perm:fraud.check']);
+    $r->get('/api/fraud', [CustomerController::class, 'fraudJson'], ['perm:fraud.check']);
+    $r->get('/customers', [CustomerController::class, 'index'], ['perm:orders.view']);
+    $r->get('/customers/{id}', [CustomerController::class, 'show'], ['perm:orders.view']);
+    $r->post('/customers/{id}/block', [CustomerController::class, 'block'], ['perm:customers.block']);
+
+    // পণ্য ও স্টক
+    $r->get('/products', [ProductController::class, 'index'], ['perm:orders.view']);
+    $r->get('/products/create', [ProductController::class, 'create'], ['perm:products.manage']);
+    $r->post('/products', [ProductController::class, 'store'], ['perm:products.manage']);
+    $r->get('/products/{id}/edit', [ProductController::class, 'edit'], ['perm:products.manage']);
+    $r->post('/products/{id}', [ProductController::class, 'update'], ['perm:products.manage']);
+    $r->post('/products/{id}/stock', [ProductController::class, 'adjust'], ['perm:products.manage']);
+    $r->get('/api/products', [ProductController::class, 'search'], ['perm:orders.view']);
+
+    // কুরিয়ার
+    $r->get('/courier', [CourierController::class, 'index'], ['perm:courier.book']);
+    $r->post('/courier/book', [CourierController::class, 'book'], ['perm:courier.book']);
+    $r->post('/courier/sync', [CourierController::class, 'sync'], ['perm:orders.view']);
+    $r->get('/shipments', [CourierController::class, 'shipments'], ['perm:orders.view']);
+    $r->get('/labels', [CourierController::class, 'labels'], ['perm:labels.print']);
+    $r->get('/api/pathao/locations', [CourierController::class, 'pathaoLocations'], ['perm:orders.edit']);
+
+    // COD ও হিসাব
+    $r->get('/cod', [CodController::class, 'index'], ['perm:cod.manage']);
+    $r->get('/cod/import', [CodController::class, 'importForm'], ['perm:cod.manage']);
+    $r->post('/cod/import', [CodController::class, 'import'], ['perm:cod.manage']);
+    $r->get('/cod/{id}', [CodController::class, 'show'], ['perm:cod.manage']);
+    $r->get('/expenses', [ExpenseController::class, 'index'], ['perm:expenses.manage']);
+    $r->post('/expenses', [ExpenseController::class, 'store'], ['perm:expenses.manage']);
+    $r->post('/expenses/{id}/delete', [ExpenseController::class, 'destroy'], ['perm:expenses.manage']);
+    $r->get('/reports/profit', [ReportController::class, 'profit'], ['perm:reports.profit']);
+    $r->get('/activity', [ReportController::class, 'activity'], ['perm:settings.manage']);
+
+    // সেটিংস ও টিম
+    $r->get('/settings', [SettingsController::class, 'index'], ['perm:settings.manage']);
+    $r->post('/settings/{section}', [SettingsController::class, 'save'], ['perm:settings.manage']);
+    $r->post('/settings/test/{courier}', [SettingsController::class, 'test'], ['perm:settings.manage']);
+    $r->post('/integrations', [SettingsController::class, 'addIntegration'], ['perm:settings.manage']);
+    $r->post('/integrations/{id}/delete', [SettingsController::class, 'deleteIntegration'], ['perm:settings.manage']);
+    $r->get('/users', [UserController::class, 'index'], ['perm:users.manage']);
+    $r->post('/users', [UserController::class, 'store'], ['perm:users.manage']);
+    $r->post('/users/{id}/role', [UserController::class, 'role'], ['perm:users.manage']);
+    $r->post('/users/{id}/remove', [UserController::class, 'remove'], ['perm:users.manage']);
+    $r->post('/permissions', [UserController::class, 'permissions'], ['perm:users.manage']);
+    $r->get('/profile', [UserController::class, 'profile']);
+    $r->post('/profile', [UserController::class, 'updateProfile']);
+});

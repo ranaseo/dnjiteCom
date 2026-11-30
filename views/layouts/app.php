@@ -1,0 +1,95 @@
+<?php
+use App\Core\Auth;
+use App\Core\DB;
+
+$user = auth();
+$biz = business();
+$myBusinesses = Auth::businesses();
+$newCount = (int) DB::value("SELECT COUNT(*) FROM orders WHERE business_id = ? AND status = 'new'", [$biz['id']]);
+$confirmedCount = (int) DB::value("SELECT COUNT(*) FROM orders WHERE business_id = ? AND status = 'confirmed'", [$biz['id']]);
+$nav = [
+    ['/', 'ড্যাশবোর্ড', 'M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10', null],
+    ['/orders', 'অর্ডার', 'M4 6h16M4 12h16M4 18h10', 'orders.view', $newCount],
+    ['/orders/create', 'নতুন অর্ডার', 'M12 5v14M5 12h14', 'orders.edit'],
+    ['/fraud', 'ফ্রড চেক', 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z', 'fraud.check'],
+    ['/courier', 'কুরিয়ার বুকিং', 'M3 7h11v10H3zM14 10h4l3 3v4h-7M7 20a2 2 0 100-4 2 2 0 000 4zM17 20a2 2 0 100-4 2 2 0 000 4z', 'courier.book', $confirmedCount],
+    ['/shipments', 'পার্সেল ট্র্যাকিং', 'M12 21s-7-6.2-7-11a7 7 0 1114 0c0 4.8-7 11-7 11zM12 12a2 2 0 100-4 2 2 0 000 4z', 'orders.view'],
+    ['/cod', 'COD হিসাব', 'M3 7h18v10H3zM12 15a3 3 0 100-6 3 3 0 000 6z', 'cod.manage'],
+    ['/products', 'পণ্য ও স্টক', 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8', 'orders.view'],
+    ['/customers', 'গ্রাহক', 'M16 11a4 4 0 10-8 0 4 4 0 008 0zM4 21a8 8 0 0116 0', 'orders.view'],
+    ['/expenses', 'খরচ', 'M12 3v18M17 7H9.5a3 3 0 000 6h5a3 3 0 010 6H6', 'expenses.manage'],
+    ['/reports/profit', 'লাভ-ক্ষতি', 'M4 20V10M10 20V4M16 20v-7M22 20H2', 'reports.profit'],
+    ['/users', 'টিম ও অনুমতি', 'M17 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 10a4 4 0 100-8 4 4 0 000 8zM21 20v-2a4 4 0 00-3-3.9M16 2.1a4 4 0 010 7.8', 'users.manage'],
+    ['/settings', 'সেটিংস', 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z', 'settings.manage'],
+];
+?><!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="<?= e(csrf_token()) ?>">
+<title><?= e(($title ?? 'প্যানেল') . ' · ' . ($biz['name'] ?? 'DNJ IT eCom')) ?></title>
+<link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23047857'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'>D</text></svg>">
+</head>
+<body class="min-h-screen">
+<div class="flex min-h-screen">
+  <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-40 w-64 -translate-x-full bg-white border-r border-slate-200 transition-transform lg:translate-x-0 lg:static lg:shrink-0 flex flex-col">
+    <div class="h-16 flex items-center gap-2.5 px-5 border-b border-slate-100">
+      <div class="w-9 h-9 rounded-lg bg-emerald-700 text-white grid place-items-center font-bold">D</div>
+      <div class="leading-tight">
+        <div class="font-semibold text-slate-900">DNJ IT eCom</div>
+        <div class="text-xs text-slate-500">অর্ডার থেকে টাকা পর্যন্ত</div>
+      </div>
+    </div>
+    <nav class="flex-1 overflow-y-auto p-3 space-y-0.5">
+      <?php foreach ($nav as $item): [$href, $label, $icon, $perm] = $item; $badge = $item[4] ?? 0; ?>
+        <?php if ($perm === null || can($perm)): ?>
+          <?php $p = request_path(); $on = $href === '/' ? $p === '/' : ($href === '/orders' ? (str_starts_with($p, '/orders') && $p !== '/orders/create') : str_starts_with($p, $href)); ?>
+          <a href="<?= e(url($href)) ?>" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm <?= $on ? 'bg-emerald-50 text-emerald-800 font-semibold' : 'text-slate-600 hover:bg-slate-100' ?>">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="<?= $icon ?>"/></svg>
+            <span class="flex-1"><?= e($label) ?></span>
+            <?php if ($badge): ?><span class="badge bg-emerald-700 text-white"><?= bn($badge) ?></span><?php endif; ?>
+          </a>
+        <?php endif; ?>
+      <?php endforeach; ?>
+    </nav>
+    <div class="p-3 border-t border-slate-100 text-xs text-slate-400">সংস্করণ ০.১ (MVP)</div>
+  </aside>
+  <div id="backdrop" class="no-print fixed inset-0 z-30 bg-slate-900/40 hidden lg:hidden"></div>
+
+  <div class="flex-1 min-w-0 flex flex-col">
+    <header class="no-print h-16 bg-white border-b border-slate-200 flex items-center gap-3 px-4 lg:px-6 sticky top-0 z-20">
+      <button id="menuBtn" class="lg:hidden btn btn-sm" aria-label="মেনু">☰</button>
+      <form action="<?= e(url('business/select')) ?>" method="post" class="flex items-center gap-2 min-w-0">
+        <?= csrf_field() ?>
+        <?php if (count($myBusinesses) > 1): ?>
+          <select name="business_id" class="input !w-auto !py-1.5 font-semibold" onchange="this.form.submit()" aria-label="দোকান বদলান">
+            <?php foreach ($myBusinesses as $mb): ?>
+              <option value="<?= (int) $mb['id'] ?>" <?= (int) $mb['id'] === (int) $biz['id'] ? 'selected' : '' ?>><?= e($mb['name']) ?></option>
+            <?php endforeach; ?>
+          </select>
+        <?php else: ?>
+          <span class="font-semibold truncate"><?= e($biz['name']) ?></span>
+        <?php endif; ?>
+      </form>
+      <form action="<?= e(url('orders')) ?>" class="hidden md:block flex-1 max-w-md ml-auto">
+        <input name="q" class="input !py-1.5" placeholder="ইনভয়েস, নাম, ফোন বা কনসাইনমেন্ট খুঁজুন…" value="<?= e($_GET['q'] ?? '') ?>">
+      </form>
+      <div class="ml-auto md:ml-0 flex items-center gap-2">
+        <a href="<?= e(url('profile')) ?>" class="text-sm text-slate-600 hidden sm:block"><?= e($user['name']) ?> <span class="text-slate-400">· <?= e(App\Services\Permissions::ROLES[$biz['role']] ?? $biz['role']) ?></span></a>
+        <form action="<?= e(url('logout')) ?>" method="post"><?= csrf_field() ?><button class="btn btn-sm">লগআউট</button></form>
+      </div>
+    </header>
+
+    <main class="flex-1 p-4 lg:p-6 space-y-4">
+      <?php foreach (flashes() as $f): ?>
+        <div class="no-print rounded-lg px-4 py-3 text-sm border <?= $f['type'] === 'error' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800' ?>" role="status"><?= e($f['message']) ?></div>
+      <?php endforeach; ?>
+      <?= $content ?>
+    </main>
+  </div>
+</div>
+<script src="<?= e(asset('app.js')) ?>"></script>
+</body>
+</html>

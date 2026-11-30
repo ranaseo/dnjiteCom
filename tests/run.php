@@ -1,0 +1,383 @@
+<?php
+/**
+ * স্বয়ংক্রিয় টেস্ট — কোনো লাইব্রেরি ছাড়া। চালান: php tests/run.php
+ * আলাদা in-memory SQLite ডেটাবেসে চলে, আসল ডেটায় হাত দেয় না।
+ * কুরিয়ার API-র উত্তর নকল (HttpClient::fake) — নেটওয়ার্ক লাগে না।
+ */
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/app/bootstrap.php';
+
+use App\Core\Auth;
+use App\Core\Crypto;
+use App\Core\DB;
+use App\Core\HttpClient;
+use App\Core\Migrator;
+use App\Core\Request;
+use App\Kernel;
+use App\Services\Couriers\StatusMap;
+use App\Services\FraudService;
+use App\Services\OrderParser;
+use App\Services\OrderService;
+use App\Services\Permissions;
+use App\Services\Phone;
+use App\Services\ProfitService;
+use App\Services\Settings;
+use App\Services\SettlementService;
+use App\Services\ShipmentService;
+use App\Services\WooImporter;
+
+App\Core\Env::set('APP_KEY', Crypto::generateKey());
+App\Core\Env::set('APP_URL', 'http://test.local');
+App\Core\Env::set('APP_DEBUG', 'true');
+if ($url = getenv('TEST_DATABASE_URL')) {
+    App\Core\Env::set('DATABASE_URL', $url);
+    DB::connect(DB::configFromEnv());
+    if (DB::driver() === 'pgsql') {
+        DB::pdo()->exec('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
+    }
+    echo 'ডেটাবেস: ' . DB::driver() . "\n";
+} else {
+    DB::connect(['driver' => 'sqlite', 'database' => ':memory:']);
+}
+Migrator::run(require BASE_PATH . '/database/schema.php');
+$_SESSION = [];
+
+$pass = 0;
+$fail = 0;
+function check(string $name, bool $ok, string $detail = ''): void
+{
+    global $pass, $fail;
+    if ($ok) {
+        $pass++;
+        echo "  ✓ $name\n";
+    } else {
+        $fail++;
+        echo "  ✗ $name" . ($detail !== '' ? " — $detail" : '') . "\n";
+    }
+}
+function section(string $t): void
+{
+    echo "\n$t\n";
+}
+function makeBusiness(string $name, string $phone, string $role = 'owner'): array
+{
+    $uid = DB::insert('users', ['name' => $name, 'phone' => $phone, 'password' => password_hash('secret123', PASSWORD_DEFAULT), 'created_at' => now(), 'updated_at' => now()]);
+    $bid = DB::insert('businesses', ['name' => $name . ' Shop', 'phone' => $phone, 'webhook_token' => random_token(24), 'created_at' => now(), 'updated_at' => now()]);
+    DB::insert('business_user', ['business_id' => $bid, 'user_id' => $uid, 'role' => $role, 'created_at' => now()]);
+    return ['uid' => $uid, 'bid' => $bid, 'token' => DB::value('SELECT webhook_token FROM businesses WHERE id = ?', [$bid])];
+}
+function actAs(int $uid, int $bid): void
+{
+    $_SESSION = ['user_id' => $uid, 'business_id' => $bid, '_csrf' => 'tok'];
+    Auth::refresh();
+}
+function http(string $method, string $path, array $post = [], array $headers = [], string $raw = ''): App\Core\Response
+{
+    $parts = parse_url($path);
+    parse_str($parts['query'] ?? '', $q);
+    if ($method === 'POST' && !isset($post['_token']) && !str_starts_with($path, '/webhook')) {
+        $post['_token'] = $_SESSION['_csrf'] ?? '';
+    }
+    $req = new Request($method, $parts['path'], $q, $post, array_change_key_case($headers, CASE_LOWER) + ['host' => 'test.local'], $raw);
+    Auth::refresh();
+    return Kernel::handle($req);
+}
+function sampleOrder(int $bid, string $phone = '01712345678', float $price = 1000, ?int $productId = null): int
+{
+    return OrderService::create($bid, [
+        'recipient_name' => 'রহিম', 'recipient_phone' => $phone,
+        'recipient_address' => 'বাসা ১২, রোড ৫, মিরপুর ১০, ঢাকা', 'delivery_charge' => 100,
+    ], [['product_id' => $productId, 'name' => 'থ্রি-পিস', 'qty' => 2, 'price' => $price]]);
+}
+
+// ---------------------------------------------------------------
+section('ফোন নম্বর');
+check('বাংলা অঙ্ক ও +88', Phone::normalize('+৮৮০১৭১২-৩৪৫৬৭৮') === '01712345678');
+check('দেশের কোড ছাড়া ১০ অঙ্ক', Phone::normalize('1812345678') === '01812345678');
+check('ভুল অপারেটর কোড বাতিল', Phone::normalize('01212345678') === null);
+check('ছোট নম্বর বাতিল', Phone::normalize('0171234') === null);
+
+section('মেসেজ পার্সার');
+$p = OrderParser::parse("নাম: রহিম উদ্দিন\nফোন: ০১৭১২-৩৪৫৬৭৮\nঠিকানা: বাসা ১২, রোড ৫, মিরপুর ১০, ঢাকা\nপরিমাণ: ২ পিস\nমোট: ১২৫০ টাকা");
+check('লেবেলসহ বাংলা', $p['name'] === 'রহিম উদ্দিন' && $p['phone'] === '01712345678' && $p['qty'] === 2 && $p['amount'] === 1250.0 && $p['district'] === 'Dhaka', json_encode($p, JSON_UNESCAPED_UNICODE));
+$p = OrderParser::parse('Rahim 01712345678 Mirpur 10, Dhaka');
+check('এক লাইনের ইংরেজি', $p['name'] === 'Rahim' && $p['address'] === 'Mirpur 10, Dhaka');
+$p = OrderParser::parse("Salam bhai\nAmar nam Sumi Akter\n01912345678\nHouse 5, Road 3, Uttara, Dhaka\n1 ta");
+check('Banglish ও শুভেচ্ছা বাদ', $p['name'] === 'Sumi Akter' && $p['qty'] === 1 && str_starts_with($p['address'], 'House 5'));
+$p = OrderParser::parse("আমার নাম নুসরাত\n01812334455\nবাসা ৩৪, ধানমন্ডি, ঢাকা\nব্লক প্রিন্ট থ্রি-পিস ২ পিস");
+check('পণ্যের লাইন ঠিকানায় যায় না', $p['product'] === 'ব্লক প্রিন্ট থ্রি-পিস' && $p['qty'] === 2 && !str_contains($p['address'], 'থ্রি-পিস'), json_encode($p, JSON_UNESCAPED_UNICODE));
+check('জেলা: চট্টগ্রাম', OrderParser::detectDistrict('আগ্রাবাদ, চট্টগ্রাম') === 'Chattogram');
+
+section('স্ট্যাটাস ম্যাপ');
+check('Steadfast cancelled = রিটার্ন', StatusMap::steadfast('cancelled') === 'returned');
+check('Steadfast delivered_approval_pending = ডেলিভারড', StatusMap::steadfast('delivered_approval_pending') === 'delivered');
+check('Pathao webhook order.delivered', StatusMap::pathao('order.delivered') === 'delivered');
+check('Pathao Delivery Failed = পথে', StatusMap::pathao('Delivery Failed') === 'in_transit');
+check('Pathao Partial Delivery', StatusMap::pathao('Partial_Delivery') === 'partial');
+check('Pathao Pickup Cancelled = বুকিং বাতিল', StatusMap::pathao('Pickup Cancelled') === 'cancelled');
+
+// ---------------------------------------------------------------
+$A = makeBusiness('আলিফ', '01711111111');
+$B = makeBusiness('বর্ণ', '01822222222');
+actAs($A['uid'], $A['bid']);
+$pid = DB::insert('products', ['business_id' => $A['bid'], 'name' => 'থ্রি-পিস', 'sku' => 'TP-1', 'sale_price' => 1000, 'cost_price' => 600, 'stock' => 10, 'created_at' => now(), 'updated_at' => now()]);
+
+section('অর্ডার');
+$oid = sampleOrder($A['bid'], '01712345678', 1000, $pid);
+$o = OrderService::find($A['bid'], $oid);
+check('মোট ও COD হিসাব', (float) $o['subtotal'] === 2000.0 && (float) $o['total'] === 2100.0 && (float) $o['cod_amount'] === 2100.0);
+check('ক্রয়মূল্য লক হয়েছে', (float) $o['items'][0]['cost_at_sale'] === 600.0);
+check('ইনভয়েস তৈরি', str_starts_with($o['invoice'], 'DNJ'));
+$t = OrderService::totals([['qty' => 1, 'price' => 500]], 120, 50, 120);
+check('ছাড় ও অগ্রিম বাদে COD', $t['total'] === 570.0 && $t['cod_amount'] === 450.0);
+$threw = false;
+try { OrderService::changeStatus($o, 'delivered'); } catch (RuntimeException $e) { $threw = true; }
+check('নতুন অর্ডার সরাসরি ডেলিভারড করা যায় না', $threw);
+OrderService::changeStatus($o, 'confirmed');
+check('কনফার্ম হলো', DB::value('SELECT status FROM orders WHERE id = ?', [$oid]) === 'confirmed');
+$dupe = sampleOrder($A['bid'], '01712345678');
+check('ডুপ্লিকেট ধরা', count(OrderService::duplicates($A['bid'], '01712345678', $dupe)) === 1);
+OrderService::changeStatus(OrderService::find($A['bid'], $dupe), 'cancelled');
+
+// ---------------------------------------------------------------
+section('Steadfast বুকিং (নকল API)');
+Settings::set($A['bid'], 'steadfast_api_key', 'KEY123');
+Settings::set($A['bid'], 'steadfast_secret_key', 'SEC456');
+check('গোপন কী এনক্রিপ্ট করে রাখা', !str_contains((string) DB::value('SELECT value FROM settings WHERE ' . DB::ident('key') . " = 'steadfast_api_key'"), 'KEY123'));
+Settings::flush();
+check('এনক্রিপ্ট করা কী আবার পড়া যায়', Settings::get($A['bid'], 'steadfast_api_key') === 'KEY123');
+HttpClient::fake(function ($method, $url, $headers, $body) {
+    if (str_ends_with($url, '/create_order')) {
+        return ['status' => 200, 'body' => json_encode(['status' => 200, 'consignment' => ['consignment_id' => 1424107, 'tracking_code' => '15BAEB8A', 'status' => 'in_review']])];
+    }
+    return ['status' => 404, 'body' => '{}'];
+});
+$r = ShipmentService::book($A['bid'], [$oid], 'steadfast');
+$sent = HttpClient::$sent[0] ?? [];
+check('একটা পার্সেল বুক হলো', $r['booked'] === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
+check('সঠিক হেডার গেল', ($sent['headers']['Api-Key'] ?? '') === 'KEY123' && ($sent['headers']['Secret-Key'] ?? '') === 'SEC456');
+check('সঠিক URL ও COD', str_starts_with($sent['url'] ?? '', 'https://portal.packzy.com/api/v1/create_order') && ($sent['body']['cod_amount'] ?? 0) == 2100);
+$ship = DB::one('SELECT * FROM shipments WHERE order_id = ?', [$oid]);
+check('শিপমেন্ট সেভ', $ship['consignment_id'] === '1424107' && $ship['tracking_code'] === '15BAEB8A');
+check('অর্ডার বুকড', DB::value('SELECT status FROM orders WHERE id = ?', [$oid]) === 'booked');
+check('স্টক কমেছে (১০ → ৮)', (int) DB::value('SELECT stock FROM products WHERE id = ?', [$pid]) === 8);
+$r2 = ShipmentService::book($A['bid'], [$oid], 'steadfast');
+check('একই অর্ডার দ্বিতীয়বার বুক হয় না', $r2['booked'] === 0 && count($r2['skipped']) === 1);
+
+// বাল্ক বুকিং: একটা সফল, একটা ব্যর্থ
+$o2 = sampleOrder($A['bid'], '01911111111');
+$o3 = sampleOrder($A['bid'], '01922222222');
+foreach ([$o2, $o3] as $x) { OrderService::changeStatus(OrderService::find($A['bid'], $x), 'confirmed'); }
+$inv2 = DB::value('SELECT invoice FROM orders WHERE id = ?', [$o2]);
+$inv3 = DB::value('SELECT invoice FROM orders WHERE id = ?', [$o3]);
+HttpClient::fake(fn($m, $url, $h, $body) => str_ends_with($url, '/bulk-order/extended')
+    ? ['status' => 200, 'body' => json_encode(['status' => 200, 'data' => [
+        ['invoice' => $inv2, 'consignment_id' => 555, 'tracking_code' => 'AAA', 'status' => 'success'],
+        ['invoice' => $inv3, 'status' => 'error', 'error' => ['The recipient address must be at least 10 characters.']],
+    ]])]
+    : ['status' => 500, 'body' => '']);
+$r = ShipmentService::book($A['bid'], [$o2, $o3], 'steadfast');
+check('বাল্ক: ১টা সফল, ১টা ব্যর্থ', $r['booked'] === 1 && count($r['failed']) === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
+check('বাল্ক বডি একটা তালিকা', is_array(HttpClient::$sent[0]['body']) && count(HttpClient::$sent[0]['body']) === 2 && isset(HttpClient::$sent[0]['body'][0]['invoice']));
+check('ব্যর্থটা কনফার্মেই থাকলো', DB::value('SELECT status FROM orders WHERE id = ?', [$o3]) === 'confirmed');
+
+section('ব্লক করা গ্রাহক');
+DB::run('UPDATE customers SET is_blocked = 1 WHERE business_id = ? AND phone = ?', [$A['bid'], '01922222222']);
+$r = ShipmentService::book($A['bid'], [$o3], 'steadfast');
+check('ব্লক গ্রাহকের অর্ডার বুক হয় না', $r['booked'] === 0 && count($r['skipped']) === 1);
+
+// ---------------------------------------------------------------
+section('Steadfast webhook');
+HttpClient::fake(null);
+$path = '/webhook/steadfast/' . $A['token'];
+$payload = json_encode(['consignment_id' => '1424107', 'invoice' => $o['invoice'], 'status' => 'delivered', 'cod_amount' => 2100, 'updated_at' => '2026-11-30 10:00:00']);
+$res = http('POST', $path, [], ['Authorization' => 'Bearer wrong', 'Content-Type' => 'application/json'], $payload);
+check('টোকেন সেট না থাকলে/ভুল হলে ৪০১', $res->status === 401);
+Settings::set($A['bid'], 'steadfast_webhook_token', 'hook-secret');
+$res = http('POST', $path, [], ['Authorization' => 'Bearer hook-secret', 'Content-Type' => 'application/json'], $payload);
+check('সঠিক টোকেনে ২০০', $res->status === 200, $res->body);
+check('অর্ডার ডেলিভারড', DB::value('SELECT status FROM orders WHERE id = ?', [$oid]) === 'delivered');
+check('আদায় টাকা সেভ', (float) DB::value('SELECT cod_collected FROM shipments WHERE order_id = ?', [$oid]) === 2100.0);
+$events = (int) DB::value('SELECT COUNT(*) FROM shipment_events WHERE shipment_id = ?', [$ship['id']]);
+http('POST', $path, [], ['Authorization' => 'Bearer hook-secret', 'Content-Type' => 'application/json'], $payload);
+check('একই webhook দুবার এলে নতুন ইভেন্ট হয় না', (int) DB::value('SELECT COUNT(*) FROM shipment_events WHERE shipment_id = ?', [$ship['id']]) === $events);
+$old = json_encode(['consignment_id' => '1424107', 'status' => 'pending', 'updated_at' => '2026-11-29 09:00:00']);
+http('POST', $path, [], ['Authorization' => 'Bearer hook-secret', 'Content-Type' => 'application/json'], $old);
+check('দেরিতে আসা পুরোনো ইভেন্ট উপেক্ষা', DB::value('SELECT status FROM shipments WHERE id = ?', [$ship['id']]) === 'delivered');
+$res = http('POST', '/webhook/steadfast/' . $B['token'], [], ['Authorization' => 'Bearer hook-secret', 'Content-Type' => 'application/json'], $payload);
+check('অন্য দোকানের টোকেনে কাজ হয় না', $res->status === 401);
+
+section('রিটার্ন হলে স্টক ফেরত');
+$sid2 = (int) DB::value('SELECT id FROM shipments WHERE order_id = ?', [$o2]);
+Settings::set($A['bid'], 'default_return_charge', '60');
+ShipmentService::applyStatus(DB::one('SELECT * FROM shipments WHERE id = ?', [$sid2]), 'returned', 'cancelled', 'test');
+check('অর্ডার রিটার্ন', DB::value('SELECT status FROM orders WHERE id = ?', [$o2]) === 'returned');
+check('রিটার্ন চার্জ বসেছে', (float) DB::value('SELECT return_charge FROM shipments WHERE id = ?', [$sid2]) === 60.0);
+ShipmentService::applyStatus(DB::one('SELECT * FROM shipments WHERE id = ?', [$sid2]), 'in_transit', 'x', 'test');
+check('চূড়ান্ত অবস্থা থেকে পেছনে যায় না', DB::value('SELECT status FROM shipments WHERE id = ?', [$sid2]) === 'returned');
+
+// ---------------------------------------------------------------
+section('Pathao (নকল API)');
+foreach (['pathao_client_id' => 'cid', 'pathao_client_secret' => 'csec', 'pathao_username' => 'm@x.com', 'pathao_password' => 'pw', 'pathao_store_id' => '777'] as $k => $v) {
+    Settings::set($A['bid'], $k, $v);
+}
+$o4 = sampleOrder($A['bid'], '01633333333');
+OrderService::changeStatus(OrderService::find($A['bid'], $o4), 'confirmed');
+$tokenCalls = 0;
+HttpClient::fake(function ($m, $url, $h, $body) use (&$tokenCalls) {
+    if (str_ends_with($url, '/issue-token')) {
+        $tokenCalls++;
+        return ['status' => 200, 'body' => json_encode(['token_type' => 'Bearer', 'expires_in' => 432000, 'access_token' => 'AT1', 'refresh_token' => 'RT1'])];
+    }
+    if (str_ends_with($url, '/aladdin/api/v1/orders')) {
+        if (($h['Authorization'] ?? '') !== 'Bearer AT1') {
+            return ['status' => 401, 'body' => '{"message":"Unauthorized"}'];
+        }
+        return ['status' => 200, 'body' => json_encode(['message' => 'Order Created Successfully', 'type' => 'success', 'code' => 200, 'data' => ['consignment_id' => 'DA0912ABCD', 'merchant_order_id' => $body['merchant_order_id'], 'order_status' => 'Pending', 'delivery_fee' => 110]])];
+    }
+    return ['status' => 404, 'body' => '{}'];
+});
+$r = ShipmentService::book($A['bid'], [$o4], 'pathao');
+$orderReq = array_values(array_filter(HttpClient::$sent, fn($s) => str_ends_with($s['url'], '/orders')))[0] ?? [];
+check('Pathao বুক হলো', $r['booked'] === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
+check('password grant দিয়ে টোকেন', ($tokenCalls === 1) && (HttpClient::$sent[0]['body']['grant_type'] ?? '') === 'password');
+check('store_id, delivery_type, ওজন', ($orderReq['body']['store_id'] ?? 0) === 777 && ($orderReq['body']['delivery_type'] ?? 0) === 48 && ($orderReq['body']['item_weight'] ?? 0) >= 0.5);
+check('ডেলিভারি চার্জ সেভ', (float) DB::value('SELECT charge FROM shipments WHERE order_id = ?', [$o4]) === 110.0);
+check('টোকেন ক্যাশ হয়েছে', Settings::get($A['bid'], 'pathao_access_token') === 'AT1');
+
+section('Pathao webhook');
+HttpClient::fake(null);
+Settings::set($A['bid'], 'pathao_webhook_secret', 'pth-secret');
+$res = http('POST', '/webhook/pathao/' . $A['token'], [], ['Content-Type' => 'application/json'], json_encode(['event' => 'webhook_integration']));
+check('ইন্টিগ্রেশন চ্যালেঞ্জে ২০২ ও হেডার', $res->status === 202 && isset($res->headers['X-Pathao-Merchant-Webhook-Integration-Secret']));
+$res = http('POST', '/webhook/pathao/' . $A['token'], [], ['Content-Type' => 'application/json', 'X-Pathao-Signature' => 'bad'], json_encode(['consignment_id' => 'DA0912ABCD', 'event' => 'order.delivered']));
+check('ভুল সিগনেচারে ৪০১', $res->status === 401);
+$res = http('POST', '/webhook/pathao/' . $A['token'], [], ['Content-Type' => 'application/json', 'X-Pathao-Signature' => 'pth-secret'], json_encode(['consignment_id' => 'DA0912ABCD', 'event' => 'order.delivered', 'collected_amount' => 2100]));
+check('সঠিক সিগনেচারে ডেলিভারড', $res->status === 202 && DB::value('SELECT status FROM orders WHERE id = ?', [$o4]) === 'delivered');
+
+// ---------------------------------------------------------------
+section('ফ্রড চেক');
+HttpClient::fake(function ($m, $url) {
+    if (str_contains($url, '/fraud_check/score/')) {
+        return ['status' => 200, 'body' => json_encode(['status' => 200, 'phone' => '01755555555', 'score' => 20, 'level' => 'low', 'delivered_count' => 8, 'cancelled_count' => 2])];
+    }
+    if (str_contains($url, '/user/success')) {
+        return ['status' => 200, 'body' => json_encode(['type' => 'success', 'data' => ['customer' => ['total_delivery' => 5, 'successful_delivery' => 4]]])];
+    }
+    if (str_ends_with($url, '/issue-token')) {
+        return ['status' => 200, 'body' => json_encode(['access_token' => 'AT1', 'refresh_token' => 'RT1', 'expires_in' => 432000])];
+    }
+    return ['status' => 404, 'body' => '{}'];
+});
+$f = FraudService::check($A['bid'], '01755555555');
+check('দুই কুরিয়ার মিলিয়ে (৮+৪)/(১০+৫) = ৮০%', $f['delivered'] === 12 && $f['total'] === 15 && $f['rate'] === 80 && $f['level'] === 'safe', json_encode($f, JSON_UNESCAPED_UNICODE));
+check('নতুন Steadfast endpoint ব্যবহার', (bool) array_filter(HttpClient::$sent, fn($s) => str_contains($s['url'], '/fraud_check/score/01755555555')));
+$calls = count(HttpClient::$sent);
+FraudService::check($A['bid'], '01755555555');
+check('২৪ ঘণ্টার ক্যাশ — আবার API কল হয় না', count(HttpClient::$sent) === $calls);
+HttpClient::fake(null);
+// নেটওয়ার্ক ডেটা: B দোকানের রিটার্ন A দেখতে পাবে (শুধু সংখ্যা)
+actAs($B['uid'], $B['bid']);
+$bo = sampleOrder($B['bid'], '01788888888');
+OrderService::changeStatus(OrderService::find($B['bid'], $bo), 'confirmed');
+$bs = DB::insert('shipments', ['business_id' => $B['bid'], 'order_id' => $bo, 'courier' => 'redx', 'consignment_id' => 'X1', 'status' => 'pending', 'cod_expected' => 100, 'created_at' => now()]);
+ShipmentService::applyStatus(DB::one('SELECT * FROM shipments WHERE id = ?', [$bs]), 'returned', 'returned', 'test');
+DB::run('UPDATE customers SET is_blocked = 1 WHERE business_id = ? AND phone = ?', [$B['bid'], '01788888888']);
+actAs($A['uid'], $A['bid']);
+$f = FraudService::check($A['bid'], '01788888888', false, false);
+check('অন্য দোকানের রিটার্ন নেটওয়ার্কে গোনা হয়', $f['returned'] === 1 && $f['blocked_by'] === 1 && $f['level'] === 'risky');
+
+// ---------------------------------------------------------------
+section('WooCommerce webhook');
+$intToken = random_token(18);
+$secret = 'woo-secret';
+DB::insert('integrations', ['business_id' => $A['bid'], 'type' => 'woocommerce', 'name' => 'Site', 'token' => $intToken, 'secret' => Crypto::encrypt($secret), 'is_active' => 1, 'created_at' => now()]);
+$woo = json_encode([
+    'id' => 9001, 'number' => '9001', 'status' => 'processing', 'payment_method' => 'cod', 'total' => '2120.00', 'shipping_total' => '120.00', 'discount_total' => '0',
+    'billing' => ['first_name' => 'Karim', 'last_name' => 'Ahmed', 'phone' => '+8801766666666', 'address_1' => 'House 7, Road 2', 'city' => 'Dhanmondi', 'state' => 'BD-13'],
+    'shipping' => ['first_name' => '', 'last_name' => '', 'address_1' => '', 'city' => ''],
+    'line_items' => [['name' => 'থ্রি-পিস', 'sku' => 'TP-1', 'quantity' => 2, 'total' => '2000.00']],
+]);
+$sig = base64_encode(hash_hmac('sha256', $woo, $secret, true));
+$res = http('POST', '/webhook/woocommerce/' . $intToken, [], ['Content-Type' => 'application/json', 'X-WC-Webhook-Signature' => 'nope', 'X-WC-Webhook-Topic' => 'order.created'], $woo);
+check('ভুল সিগনেচারে ৪০১', $res->status === 401);
+$res = http('POST', '/webhook/woocommerce/' . $intToken, [], ['Content-Type' => 'application/json', 'X-WC-Webhook-Signature' => $sig, 'X-WC-Webhook-Topic' => 'order.created'], $woo);
+$wo = DB::one("SELECT * FROM orders WHERE external_id = '9001'");
+check('অর্ডার তৈরি', $res->status === 200 && $wo !== null, $res->body);
+check('ফোন, ডেলিভারি চার্জ, SKU মিলেছে', $wo && $wo['recipient_phone'] === '01766666666' && (float) $wo['delivery_charge'] === 120.0 && (int) DB::value('SELECT product_id FROM order_items WHERE order_id = ?', [$wo['id']]) === $pid);
+http('POST', '/webhook/woocommerce/' . $intToken, [], ['Content-Type' => 'application/json', 'X-WC-Webhook-Signature' => $sig, 'X-WC-Webhook-Topic' => 'order.created'], $woo);
+check('একই অর্ডার দুবার আসে না', (int) DB::value("SELECT COUNT(*) FROM orders WHERE external_id = '9001'") === 1);
+$res = http('POST', '/webhook/woocommerce/' . $intToken, ['webhook_id' => '12'], ['Content-Type' => 'application/x-www-form-urlencoded'], 'webhook_id=12');
+check('WooCommerce ping-এ ২০০', $res->status === 200);
+
+// ---------------------------------------------------------------
+section('COD মিলানো');
+$cid1 = DB::value('SELECT consignment_id FROM shipments WHERE order_id = ?', [$oid]);
+$csv = "Consignment ID,Collected Amount,Delivery Charge\n$cid1,2000,60\n00000,500,60\n";
+$r = SettlementService::import($A['bid'], 'steadfast', $csv, 'PAY-1', today(), 1880.0);
+check('গরমিল ধরা (২১০০ পাওনা, ২০০০ এসেছে)', $r['mismatch'] === 1 && $r['not_found'] === 1, json_encode($r));
+check('নিট = আদায় − চার্জ', (float) DB::value('SELECT settled_amount FROM shipments WHERE consignment_id = ?', [$cid1]) === 1940.0);
+$r = SettlementService::import($A['bid'], 'steadfast', $csv, 'PAY-1', today(), null);
+check('একই পার্সেল দ্বিতীয়বার "আগেই পেয়েছেন"', $r['duplicate'] === 1);
+$csv2 = "consignment_id;cod;fee\n555;2100;60\n";
+$r = SettlementService::import($A['bid'], 'steadfast', $csv2, null, null, null);
+check('সেমিকোলন CSV', $r['matched'] + $r['mismatch'] + $r['not_found'] === 1);
+
+// ---------------------------------------------------------------
+section('লাভের হিসাব');
+$fresh = makeBusiness('গ', '01633333000');
+$pp = DB::insert('products', ['business_id' => $fresh['bid'], 'name' => 'X', 'sale_price' => 1000, 'cost_price' => 600, 'stock' => 5, 'created_at' => now(), 'updated_at' => now()]);
+$x1 = OrderService::create($fresh['bid'], ['recipient_name' => 'ক', 'recipient_phone' => '01511111111', 'recipient_address' => 'মিরপুর ১০, ঢাকা ১২১৬', 'delivery_charge' => 100], [['product_id' => $pp, 'qty' => 1, 'price' => 1000]]);
+$x2 = OrderService::create($fresh['bid'], ['recipient_name' => 'খ', 'recipient_phone' => '01522222222', 'recipient_address' => 'মিরপুর ১০, ঢাকা ১২১৬', 'delivery_charge' => 100], [['product_id' => $pp, 'qty' => 1, 'price' => 1000]]);
+foreach ([[$x1, 'delivered'], [$x2, 'returned']] as [$xid, $st]) {
+    $sid = DB::insert('shipments', ['business_id' => $fresh['bid'], 'order_id' => $xid, 'courier' => 'steadfast', 'consignment_id' => 'P' . $xid, 'status' => 'pending', 'cod_expected' => 1100, 'charge' => 60, 'created_at' => now()]);
+    ShipmentService::applyStatus(DB::one('SELECT * FROM shipments WHERE id = ?', [$sid]), $st, $st, 'test');
+}
+DB::run('UPDATE shipments SET return_charge = 50 WHERE order_id = ?', [$x2]);
+DB::insert('expenses', ['business_id' => $fresh['bid'], 'category' => 'ads', 'amount' => 200, 'spent_on' => today(), 'created_at' => now()]);
+$s = ProfitService::summary($fresh['bid'], date('Y-m-01'), today());
+// বিক্রি ১১০০ − ক্রয় ৬০০ − কুরিয়ার (৬০+৬০) − রিটার্ন ৫০ − খরচ ২০০ = ১৩০
+check('আসল লাভ = ১৩০', $s['net'] === 130.0, json_encode($s));
+check('রিটার্ন হার ৫০%', $s['return_rate'] === 50.0);
+
+// ---------------------------------------------------------------
+section('নিরাপত্তা ও অনুমতি (HTTP)');
+actAs($A['uid'], $A['bid']);
+$res = http('GET', '/orders/' . $bo);
+check('অন্য দোকানের অর্ডার দেখা যায় না (৪০৪)', $res->status === 404);
+$res = http('POST', '/orders/' . $oid . '/status', ['status' => 'cancelled', '_token' => 'wrong']);
+check('CSRF টোকেন ছাড়া POST আটকায় (৪১৯)', $res->status === 419);
+$packer = DB::insert('users', ['name' => 'প্যাকার', 'phone' => '01700000099', 'password' => password_hash('x', PASSWORD_DEFAULT), 'created_at' => now(), 'updated_at' => now()]);
+DB::insert('business_user', ['business_id' => $A['bid'], 'user_id' => $packer, 'role' => 'packer', 'created_at' => now()]);
+actAs($packer, $A['bid']);
+check('প্যাকার সেটিংস দেখতে পারে না (৪০৩)', http('GET', '/settings')->status === 403);
+check('প্যাকার লাভ দেখতে পারে না (৪০৩)', http('GET', '/reports/profit')->status === 403);
+check('প্যাকার অর্ডার দেখতে পারে', http('GET', '/orders')->status === 200);
+actAs($A['uid'], $A['bid']);
+Permissions::save($A['bid'], ['packer' => ['orders.view', 'labels.print', 'reports.profit']]);
+actAs($packer, $A['bid']);
+check('মালিক অনুমতি দিলে প্যাকার লাভ দেখে', http('GET', '/reports/profit')->status === 200);
+$_SESSION = [];
+Auth::refresh();
+check('লগইন ছাড়া রিডাইরেক্ট', http('GET', '/orders')->status === 302);
+$res = http('POST', '/login', ['_token' => 'tok', 'login' => '01711111111', 'password' => 'bad'] );
+check('ভুল পাসওয়ার্ডে লগইন হয় না', !isset($_SESSION['user_id']));
+$_SESSION['_csrf'] = 'tok';
+http('POST', '/login', ['_token' => 'tok', 'login' => '০১৭১১১১১১১১', 'password' => 'secret123']);
+check('বাংলা অঙ্কের নম্বরে লগইন', ($_SESSION['user_id'] ?? null) === $A['uid']);
+
+section('সব পেজ চলে (HTTP ২০০)');
+actAs($A['uid'], $A['bid']);
+$pages = ['/', '/orders', '/orders/create', "/orders/$oid", '/fraud?phone=01755555555', '/customers', '/products', '/products/create', "/products/$pid/edit", '/courier', '/shipments', "/labels?orders=$oid", '/cod', '/cod/import', '/cod/1', '/expenses', '/reports/profit', '/activity', '/settings', '/settings?tab=couriers', '/settings?tab=sms', '/settings?tab=integrations', '/users', '/profile'];
+$bad = [];
+foreach ($pages as $pg) {
+    $r = http('GET', $pg);
+    if ($r->status !== 200) {
+        $bad[] = "$pg ({$r->status})";
+    }
+}
+check(count($pages) . 'টা পেজ', !$bad, implode(', ', $bad));
+
+echo "\nফলাফল: $pass পাস, $fail ফেল\n";
+exit($fail > 0 ? 1 : 0);

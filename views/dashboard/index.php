@@ -1,0 +1,98 @@
+<?php
+$c = fn($s) => $counts[$s] ?? 0;
+$moving = $c('booked') + $c('in_transit');
+$max = max(1, max(array_column($daily, 'orders')));
+?>
+<div class="flex flex-wrap items-center justify-between gap-3">
+  <div>
+    <h1 class="text-xl font-semibold text-slate-900">শুভ <?= (int) date('G') < 12 ? 'সকাল' : ((int) date('G') < 17 ? 'দুপুর' : 'সন্ধ্যা') ?>, <?= e(explode(' ', auth()['name'])[0]) ?></h1>
+    <p class="text-sm text-slate-500"><?= bn_date(today()) ?> — আজকের অবস্থা এক নজরে</p>
+  </div>
+  <?php if (can('orders.edit')): ?><a href="<?= e(url('orders/create')) ?>" class="btn btn-primary">+ নতুন অর্ডার</a><?php endif; ?>
+</div>
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+  <div class="stat"><div class="k">আজকের অর্ডার</div><div class="v"><?= bn($todayOrders) ?></div><div class="text-xs text-slate-500 mt-1"><?= money($todayValue) ?></div></div>
+  <a href="<?= e(url('orders', ['status' => 'new'])) ?>" class="stat hover:border-sky-300"><div class="k">কনফার্মের অপেক্ষায়</div><div class="v text-sky-700"><?= bn($c('new')) ?></div><div class="text-xs text-slate-500 mt-1">হোল্ডে <?= bn($c('hold')) ?>টা</div></a>
+  <a href="<?= e(url('courier')) ?>" class="stat hover:border-emerald-300"><div class="k">বুকিংয়ের অপেক্ষায়</div><div class="v text-emerald-700"><?= bn($c('confirmed')) ?></div><div class="text-xs text-slate-500 mt-1">কনফার্ম হয়েছে, কুরিয়ারে যায়নি</div></a>
+  <a href="<?= e(url('shipments')) ?>" class="stat hover:border-violet-300"><div class="k">কুরিয়ারে আছে</div><div class="v text-violet-700"><?= bn($moving) ?></div><div class="text-xs text-slate-500 mt-1">ডেলিভারির পথে</div></a>
+</div>
+
+<?php if ($profit || $cod): ?>
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+  <?php if ($profit): ?>
+    <div class="stat"><div class="k">এই মাসের বিক্রি (ডেলিভারড)</div><div class="v"><?= money($profit['sales']) ?></div><div class="text-xs text-slate-500 mt-1"><?= bn($profit['delivered'] + $profit['partial']) ?>টা পার্সেল</div></div>
+    <a href="<?= e(url('reports/profit')) ?>" class="stat hover:border-emerald-300"><div class="k">এই মাসের আসল লাভ</div><div class="v <?= $profit['net'] < 0 ? 'text-rose-700' : 'text-emerald-700' ?>"><?= money($profit['net']) ?></div><div class="text-xs text-slate-500 mt-1">কুরিয়ার, রিটার্ন ও খরচ বাদে</div></a>
+    <div class="stat"><div class="k">রিটার্ন হার</div><div class="v <?= ($profit['return_rate'] ?? 0) > 20 ? 'text-rose-700' : '' ?>"><?= $profit['return_rate'] === null ? '—' : bn($profit['return_rate']) . '%' ?></div><div class="text-xs text-slate-500 mt-1"><?= bn($profit['returned']) ?>টা ফেরত, রিটার্ন চার্জ <?= money($profit['returns']) ?></div></div>
+  <?php endif; ?>
+  <?php if ($cod): ?>
+    <a href="<?= e(url('cod')) ?>" class="stat hover:border-amber-300"><div class="k">কুরিয়ারের কাছে পাওনা</div><div class="v"><?= money($cod['total']) ?></div><div class="text-xs mt-1 <?= $cod['overdue'] > 0 ? 'text-rose-600 font-medium' : 'text-slate-500' ?>"><?= $cod['overdue'] > 0 ? money($cod['overdue']) . ' — ' . bn($cod['days']) . ' দিনের বেশি বকেয়া' : 'কোনো বকেয়া নেই' ?></div></a>
+  <?php endif; ?>
+</div>
+<?php endif; ?>
+
+<div class="grid lg:grid-cols-3 gap-4">
+  <div class="card lg:col-span-2">
+    <div class="card-h"><h2>গত ১৪ দিন</h2>
+      <div class="flex gap-3 text-xs text-slate-500">
+        <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-emerald-600 inline-block"></i>অর্ডার</span>
+        <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-rose-400 inline-block"></i>রিটার্ন</span>
+      </div>
+    </div>
+    <div class="card-b">
+      <?php $w = 760; $h = 200; $pad = 28; $bw = ($w - $pad) / count($daily); ?>
+      <svg viewBox="0 0 <?= $w ?> <?= $h + 28 ?>" class="w-full h-auto" role="img" aria-label="গত ১৪ দিনের অর্ডার ও রিটার্ন">
+        <?php foreach ([0, 0.5, 1] as $t): $y = $h - $t * ($h - 16); ?>
+          <line x1="<?= $pad ?>" x2="<?= $w ?>" y1="<?= $y ?>" y2="<?= $y ?>" stroke="#e2e8f0"/>
+          <text x="<?= $pad - 6 ?>" y="<?= $y + 4 ?>" text-anchor="end" font-size="11" fill="#64748b"><?= bn((int) round($t * $max)) ?></text>
+        <?php endforeach; ?>
+        <?php foreach ($daily as $i => $d):
+          $x = $pad + $i * $bw;
+          $oh = $d['orders'] / $max * ($h - 16);
+          $rh = $d['returned'] / $max * ($h - 16);
+        ?>
+          <rect x="<?= $x + $bw * 0.18 ?>" y="<?= $h - $oh ?>" width="<?= $bw * 0.4 ?>" height="<?= max(0, $oh) ?>" rx="2" fill="#059669"><title><?= bn_date($d['date']) ?>: <?= bn($d['orders']) ?>টা অর্ডার</title></rect>
+          <rect x="<?= $x + $bw * 0.6 ?>" y="<?= $h - $rh ?>" width="<?= $bw * 0.22 ?>" height="<?= max(0, $rh) ?>" rx="2" fill="#fb7185"><title><?= bn_date($d['date']) ?>: <?= bn($d['returned']) ?>টা রিটার্ন</title></rect>
+          <?php if ($i % 2 === 0 || $i === count($daily) - 1): ?>
+            <text x="<?= $x + $bw / 2 ?>" y="<?= $h + 18 ?>" text-anchor="middle" font-size="11" fill="#64748b"><?= bn(date('j', strtotime($d['date']))) ?></text>
+          <?php endif; ?>
+        <?php endforeach; ?>
+      </svg>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h2>আজকের কাজ</h2></div>
+    <ul class="divide-y divide-slate-100 text-sm">
+      <?php $todo = 0; ?>
+      <?php if ($c('new')): $todo++; ?><li class="px-4 py-3 flex justify-between gap-2"><span><?= bn($c('new')) ?>টা নতুন অর্ডার কনফার্ম করুন</span><a href="<?= e(url('orders', ['status' => 'new'])) ?>">দেখুন →</a></li><?php endif; ?>
+      <?php if ($c('confirmed') && can('courier.book')): $todo++; ?><li class="px-4 py-3 flex justify-between gap-2"><span><?= bn($c('confirmed')) ?>টা অর্ডার কুরিয়ারে বুক করুন</span><a href="<?= e(url('courier')) ?>">বুক →</a></li><?php endif; ?>
+      <?php if ($c('hold')): $todo++; ?><li class="px-4 py-3 flex justify-between gap-2"><span><?= bn($c('hold')) ?>টা অর্ডার হোল্ডে আছে</span><a href="<?= e(url('orders', ['status' => 'hold'])) ?>">দেখুন →</a></li><?php endif; ?>
+      <?php if ($cod && $cod['overdue'] > 0): $todo++; ?><li class="px-4 py-3 flex justify-between gap-2"><span class="text-rose-700">বকেয়া COD <?= money($cod['overdue']) ?> — কুরিয়ারের সাথে কথা বলুন</span><a href="<?= e(url('cod')) ?>">দেখুন →</a></li><?php endif; ?>
+      <?php foreach ($lowStock as $p): $todo++; ?><li class="px-4 py-3 flex justify-between gap-2"><span>স্টক কম: <?= e($p['name']) ?></span><span class="badge <?= $p['stock'] <= 0 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800' ?>"><?= bn($p['stock']) ?>টা</span></li><?php endforeach; ?>
+      <?php if (!$todo): ?><li class="px-4 py-6 text-center text-slate-500">সব কাজ শেষ 🎉</li><?php endif; ?>
+    </ul>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-h"><h2>সাম্প্রতিক অর্ডার</h2><a href="<?= e(url('orders')) ?>" class="text-sm">সব অর্ডার →</a></div>
+  <div class="overflow-x-auto">
+    <table class="tbl">
+      <thead><tr><th>ইনভয়েস</th><th>গ্রাহক</th><th>উৎস</th><th class="text-right">মোট</th><th>অবস্থা</th><th>সময়</th></tr></thead>
+      <tbody>
+      <?php foreach ($recent as $o): ?>
+        <tr>
+          <td><a href="<?= e(url('orders/' . $o['id'])) ?>" class="font-medium"><?= e($o['invoice']) ?></a></td>
+          <td><?= e($o['recipient_name']) ?><div class="text-xs text-slate-500 num"><?= e($o['recipient_phone']) ?></div></td>
+          <td class="text-slate-600"><?= e(App\Services\OrderService::SOURCES[$o['source']] ?? $o['source']) ?></td>
+          <td class="text-right num"><?= money($o['total']) ?></td>
+          <td><?= status_badge($o['status']) ?></td>
+          <td class="text-slate-500 text-xs"><?= bn_date($o['created_at'], true) ?></td>
+        </tr>
+      <?php endforeach; ?>
+      <?php if (!$recent): ?><tr><td colspan="6" class="text-center text-slate-500 py-8">এখনো কোনো অর্ডার নেই। <a href="<?= e(url('orders/create')) ?>">প্রথম অর্ডার যোগ করুন</a></td></tr><?php endif; ?>
+      </tbody>
+    </table>
+  </div>
+</div>

@@ -1,0 +1,7 @@
+.env
+node_modules
+storage/*.sqlite*
+storage/logs/*.log
+tests
+resources
+package.json

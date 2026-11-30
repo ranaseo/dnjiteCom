@@ -1,0 +1,90 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+use App\Core\Crypto;
+use App\Core\DB;
+use App\Core\Migrator;
+use App\Services\ShipmentService;
+
+require dirname(__DIR__) . '/app/bootstrap.php';
+
+$cmd = $argv[1] ?? 'help';
+$args = array_slice($argv, 2);
+
+function out(string $s): void
+{
+    fwrite(STDOUT, $s . PHP_EOL);
+}
+
+switch ($cmd) {
+    case 'key:generate':
+        $envFile = BASE_PATH . '/.env';
+        if (!is_file($envFile)) {
+            copy(BASE_PATH . '/.env.example', $envFile);
+        }
+        $env = (string) file_get_contents($envFile);
+        if (preg_match('/^APP_KEY=.+$/m', $env) && !in_array('--force', $args, true)) {
+            out('APP_KEY আগেই আছে। বদলাতে চাইলে --force দিন (সাবধান: আগের এনক্রিপ্ট করা কী আর পড়া যাবে না)।');
+            break;
+        }
+        $key = Crypto::generateKey();
+        $env = preg_match('/^APP_KEY=.*$/m', $env) ? preg_replace('/^APP_KEY=.*$/m', 'APP_KEY=' . $key, $env) : $env . "\nAPP_KEY=$key\n";
+        file_put_contents($envFile, $env);
+        out('APP_KEY তৈরি হয়েছে।');
+        break;
+
+    case 'migrate':
+        $log = Migrator::run(require BASE_PATH . '/database/schema.php');
+        Migrator::auto();
+        out($log ? implode(PHP_EOL, $log) : 'ডেটাবেস আপ-টু-ডেট।');
+        break;
+
+    case 'courier:sync':
+        // cron: */30 * * * * php /path/bin/console courier:sync
+        $r = ShipmentService::sync(null, 500, 60);
+        out(sprintf('[%s] checked=%d changed=%d errors=%d', now(), $r['checked'], $r['changed'], $r['errors']));
+        break;
+
+    case 'user:create':
+        // php bin/console user:create "নাম" 01XXXXXXXXX "পাসওয়ার্ড" "দোকানের নাম"
+        [$name, $phone, $password, $shop] = array_pad($args, 4, null);
+        $phone = App\Services\Phone::normalize((string) $phone);
+        if (!$name || !$phone || !$password || !$shop) {
+            out('ব্যবহার: user:create "নাম" 01XXXXXXXXX "পাসওয়ার্ড" "দোকানের নাম"');
+            exit(1);
+        }
+        $uid = DB::insert('users', ['name' => $name, 'phone' => $phone, 'password' => password_hash($password, PASSWORD_DEFAULT), 'is_super_admin' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        $bid = DB::insert('businesses', ['name' => $shop, 'phone' => $phone, 'webhook_token' => random_token(24), 'created_at' => now(), 'updated_at' => now()]);
+        DB::insert('business_user', ['business_id' => $bid, 'user_id' => $uid, 'role' => 'owner', 'created_at' => now()]);
+        out("তৈরি হয়েছে: user #$uid, business #$bid");
+        break;
+
+    case 'business:add':
+        // একই মালিকের আরেকটা দোকান: business:add 01XXXXXXXXX "দোকানের নাম"
+        [$phone, $shop] = array_pad($args, 2, null);
+        $user = DB::one('SELECT id FROM users WHERE phone = ?', [App\Services\Phone::normalize((string) $phone)]);
+        if (!$user || !$shop) {
+            out('ব্যবহার: business:add 01XXXXXXXXX "দোকানের নাম"');
+            exit(1);
+        }
+        $bid = DB::insert('businesses', ['name' => $shop, 'phone' => $phone, 'webhook_token' => random_token(24), 'created_at' => now(), 'updated_at' => now()]);
+        DB::insert('business_user', ['business_id' => $bid, 'user_id' => $user['id'], 'role' => 'owner', 'created_at' => now()]);
+        out("দোকান যোগ হয়েছে: business #$bid");
+        break;
+
+    case 'demo':
+        require BASE_PATH . '/database/demo.php';
+        break;
+
+    default:
+        out(<<<TXT
+DNJ IT eCom কনসোল
+  key:generate           .env-এ APP_KEY বানায়
+  migrate                ডেটাবেস টেবিল তৈরি/আপডেট
+  user:create            প্রথম মালিক ও দোকান তৈরি
+  business:add           একই মালিকের আরেকটা দোকান
+  courier:sync           চালু পার্সেলের স্ট্যাটাস কুরিয়ার থেকে আনে (cron-এ দিন)
+  demo                   ডেমো ডেটা (টেস্ট/প্রেজেন্টেশনের জন্য)
+TXT);
+}

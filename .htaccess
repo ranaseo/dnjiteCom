@@ -1,0 +1,8 @@
+# cPanel-এ যদি document root প্রজেক্টের মূল ফোল্ডার হয়: সব রিকোয়েস্ট public/-এ পাঠাও,
+# আর .env, storage, app ইত্যাদি বাইরে থেকে খোলা বন্ধ রাখো।
+Options -Indexes
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(\.env|\.git|app|bin|database|resources|storage|tests|views)(/|$) - [F,L]
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

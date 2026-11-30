@@ -1,0 +1,28 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Core;
+
+/** ছোট key-value ক্যাশ ডেটাবেসে (যেমন Pathao-র শহর/জোনের তালিকা) */
+final class Cache
+{
+    public static function remember(string $key, int $seconds, callable $fn): mixed
+    {
+        $row = DB::one('SELECT value, expires_at FROM cache WHERE ' . DB::ident('key') . ' = ?', [$key]);
+        if ($row && (int) $row['expires_at'] > time()) {
+            return json_decode((string) $row['value'], true);
+        }
+        $value = $fn();
+        if ($value !== null && $value !== [] && $value !== false) {
+            self::put($key, $value, $seconds);
+        }
+        return $value;
+    }
+
+    public static function put(string $key, mixed $value, int $seconds): void
+    {
+        $json = json_encode($value, JSON_UNESCAPED_UNICODE);
+        DB::run('DELETE FROM cache WHERE ' . DB::ident('key') . ' = ?', [$key]);
+        DB::run('INSERT INTO cache (' . DB::ident('key') . ', value, expires_at) VALUES (?, ?, ?)', [$key, $json, time() + $seconds]);
+    }
+}
