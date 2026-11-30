@@ -36,6 +36,10 @@ final class DB
             if (!empty($cfg['sslmode'])) {
                 $dsn .= ';sslmode=' . $cfg['sslmode'];
             }
+            // Neon/PgBouncer-এর pooled কানেকশনে সার্ভার-সাইড prepared statement-এর নাম বদলে যায়;
+            // PDO-র DEALLOCATE তখন ব্যর্থ হয়ে transaction নষ্ট করে। তাই named prepare বন্ধ —
+            // প্যারামিটার তবুও আলাদাভাবে যায় (PQexecParams), তাই SQL injection নিরাপত্তা একই থাকে।
+            $options[PDO::PGSQL_ATTR_DISABLE_PREPARES] = true;
             self::$pdo = new PDO($dsn, $cfg['username'], $cfg['password'], $options);
             self::$pdo->exec("SET TIME ZONE 'Asia/Dhaka'");
         } else {
