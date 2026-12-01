@@ -160,7 +160,7 @@ return [
             'created_at' => 'datetime|null',
             'updated_at' => 'datetime|null',
         ],
-        'indexes' => [['business_id,invoice', true], ['business_id,status', false], ['recipient_phone', false], ['business_id,external_id', false]],
+        'indexes' => [['business_id,invoice', true], ['business_id,status', false], ['recipient_phone', false], ['business_id,external_id', false], ['integration_id,external_id', true]],
     ],
     'order_items' => [
         'columns' => [

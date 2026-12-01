@@ -77,7 +77,25 @@ final class WooImporter
         }
         $paid = in_array($wooStatus, ['processing', 'completed'], true) && ($p['payment_method'] ?? 'cod') !== 'cod' ? (float) ($p['total'] ?? 0) : 0.0;
 
-        $orderId = OrderService::create($bid, [
+        try {
+            $orderId = self::createOrder($bid, $integration, $p, $extId, $name, $phone, $address, $items, $paid);
+        } catch (\PDOException $e) {
+            // order.created আর order.updated একসাথে এলে দ্বিতীয়টা অনন্য-সূচিতে আটকায় — সেটা আগেরটাই
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                $dup = DB::one('SELECT id FROM orders WHERE integration_id = ? AND external_id = ?', [$integration['id'], $extId]);
+                if ($dup) {
+                    return ['action' => 'exists', 'order_id' => (int) $dup['id'], 'message' => 'already imported'];
+                }
+            }
+            throw $e;
+        }
+        DB::update('integrations', ['last_received_at' => now()], ['id' => $integration['id']]);
+        return ['action' => 'created', 'order_id' => $orderId, 'message' => 'ok'];
+    }
+
+    private static function createOrder(int $bid, array $integration, array $p, string $extId, string $name, string $phone, string $address, array $items, float $paid): int
+    {
+        return OrderService::create($bid, [
             'recipient_name' => $name ?: 'গ্রাহক',
             'recipient_phone' => $phone,
             'recipient_address' => $address ?: '—',
@@ -86,8 +104,6 @@ final class WooImporter
             'advance_paid' => $paid,
             'note' => trim('Woo #' . ($p['number'] ?? $extId) . ' ' . ($p['customer_note'] ?? '')),
         ], $items, 'woocommerce', $extId, (int) $integration['id']);
-        DB::update('integrations', ['last_received_at' => now()], ['id' => $integration['id']]);
-        return ['action' => 'created', 'order_id' => $orderId, 'message' => 'ok'];
     }
 
     /** WooCommerce-এর বাংলাদেশি জেলা কোড (BD-13 ইত্যাদি) নয়, সাধারণ নাম থাকলে সেটাই রাখি */

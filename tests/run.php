@@ -331,6 +331,17 @@ http('POST', '/webhook/woocommerce/' . $intToken, [], ['Content-Type' => 'applic
 check('একই অর্ডার দুবার আসে না', (int) DB::value("SELECT COUNT(*) FROM orders WHERE external_id = '9001'") === 1);
 $res = http('POST', '/webhook/woocommerce/' . $intToken, ['webhook_id' => '12'], ['Content-Type' => 'application/x-www-form-urlencoded'], 'webhook_id=12');
 check('WooCommerce ping-এ ২০০', $res->status === 200);
+$intId = (int) DB::value('SELECT id FROM integrations WHERE token = ?', [$intToken]);
+$dupBlocked = false;
+try {
+    OrderService::create($A['bid'], ['recipient_name' => 'X', 'recipient_phone' => '01766666666', 'recipient_address' => 'ঢাকা'], [['name' => 'x', 'qty' => 1, 'price' => 1]], 'woocommerce', '9001', $intId);
+} catch (\PDOException $e) {
+    $dupBlocked = str_starts_with((string) $e->getCode(), '23');
+}
+check('একসাথে দুটো webhook এলেও ডাটাবেস দ্বিতীয় কপি আটকায়', $dupBlocked && (int) DB::value("SELECT COUNT(*) FROM orders WHERE external_id = '9001'") === 1);
+$wooCancel = json_encode(array_merge(json_decode($woo, true), ['status' => 'cancelled']));
+$res = http('POST', '/webhook/woocommerce/' . $intToken, [], ['Content-Type' => 'application/json', 'X-WC-Webhook-Signature' => base64_encode(hash_hmac('sha256', $wooCancel, $secret, true)), 'X-WC-Webhook-Topic' => 'order.updated'], $wooCancel);
+check('Woo-তে বাতিল (order.updated) হলে প্যানেলেও বাতিল', DB::value("SELECT status FROM orders WHERE external_id = '9001'") === 'cancelled', $res->body);
 
 // ---------------------------------------------------------------
 section('COD মিলানো');
