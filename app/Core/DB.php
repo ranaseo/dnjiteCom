@@ -36,12 +36,16 @@ final class DB
             if (!empty($cfg['sslmode'])) {
                 $dsn .= ';sslmode=' . $cfg['sslmode'];
             }
+            // Neon-এর ঘুমন্ত কম্পিউট জাগার সময় সংযোগ ঝুলে গেলে অনন্তকাল অপেক্ষা নয় — ১০ সেকেন্ডে ছেড়ে দিই
+            $dsn .= ';connect_timeout=10';
             // Neon/PgBouncer-এর pooled কানেকশনে সার্ভার-সাইড prepared statement-এর নাম বদলে যায়;
             // PDO-র DEALLOCATE তখন ব্যর্থ হয়ে transaction নষ্ট করে। তাই named prepare বন্ধ —
             // প্যারামিটার তবুও আলাদাভাবে যায় (PQexecParams), তাই SQL injection নিরাপত্তা একই থাকে।
             $options[PDO::PGSQL_ATTR_DISABLE_PREPARES] = true;
             self::$pdo = new PDO($dsn, $cfg['username'], $cfg['password'], $options);
             self::$pdo->exec("SET TIME ZONE 'Asia/Dhaka'");
+            // কোনো কোয়েরি আটকে গেলে পুরো পেজ ৬০ সেকেন্ড ঝুলে না থেকে পরিষ্কার এরর দেয়
+            self::$pdo->exec("SET statement_timeout = '25s'");
         } else {
             $path = $cfg['database'];
             if ($path !== ':memory:' && !str_starts_with($path, '/')) {

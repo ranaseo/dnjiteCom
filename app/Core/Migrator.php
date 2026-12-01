@@ -64,19 +64,27 @@ final class Migrator
         } catch (\PDOException) {
             // meta টেবিল নেই — প্রথমবার
         }
-        $pg = DB::driver() === 'pgsql';
-        if ($pg) {
-            DB::pdo()->exec('SELECT pg_advisory_lock(727001)');
-        }
-        try {
+        $migrate = function () use ($file, $hash): void {
             self::run(require $file);
             DB::run('DELETE FROM meta WHERE ' . DB::ident('key') . " = 'schema_hash'");
             DB::run('INSERT INTO meta (' . DB::ident('key') . ', value) VALUES (?, ?)', ['schema_hash', $hash]);
-        } finally {
-            if ($pg) {
-                DB::pdo()->exec('SELECT pg_advisory_unlock(727001)');
-            }
+        };
+        if (DB::driver() === 'pgsql') {
+            // transaction-লেভেলের লক: PgBouncer (Neon pooled) সংযোগেও commit/rollback-এ নিজে থেকে ছাড়ে।
+            // সেশন-লেভেলের লক pool-এ আটকে থেকে পরের সব ঠান্ডা চালুকে ঝুলিয়ে দিতে পারত। Postgres-এ DDL-ও transaction-এ চলে।
+            DB::transaction(function () use ($migrate, $hash): void {
+                DB::run('SELECT pg_advisory_xact_lock(727001)');
+                // লকের অপেক্ষায় থাকাকালীন অন্য কেউ মাইগ্রেশন সেরে ফেলে থাকলে আবার চালাই না
+                // (meta টেবিল না থাকলে এই কোয়েরি transaction নষ্ট করত, তাই আগে to_regclass দিয়ে দেখি)
+                if (DB::value("SELECT to_regclass('meta')") !== null
+                    && DB::value('SELECT value FROM meta WHERE ' . DB::ident('key') . " = 'schema_hash'") === $hash) {
+                    return;
+                }
+                $migrate();
+            });
+            return;
         }
+        $migrate();
     }
 
     public static function columnSql(string $spec, bool $alter = false): string
