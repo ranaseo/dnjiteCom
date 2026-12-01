@@ -42,9 +42,11 @@ function url(string $path = '', array $query = []): string
 
 function asset(string $path): string
 {
+    // ফাইলের কনটেন্ট-হ্যাশ দিয়ে ভার্সন (Vercel-এ filemtime সবসময় ০, তাই আগে ক্যাশ বদলাত না)
+    static $cache = [];
     $file = BASE_PATH . '/public/assets/' . $path;
-    $v = is_file($file) ? substr((string) filemtime($file), -6) : '1';
-    return url('assets/' . $path) . '?v=' . $v;
+    $cache[$path] ??= is_file($file) ? substr(md5_file($file), 0, 8) : '1';
+    return url('assets/' . $path) . '?v=' . $cache[$path];
 }
 
 function view(string $template, array $data = [], ?string $layout = 'layouts/app'): string

@@ -59,7 +59,16 @@ $secretInput = fn(string $name, string $value, string $ph = '') => '<input name=
     <div class="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs space-y-2">
       <div class="font-medium text-slate-700">স্ট্যাটাস Webhook (ঐচ্ছিক, তবে ভালো)</div>
       <div>Steadfast প্যানেলে এই URL দিন:<div class="font-mono break-all bg-white border rounded px-2 py-1 mt-1 select-all"><?= e($webhooks['steadfast']) ?></div></div>
-      <div><label class="label !text-xs">Auth টোকেন (Steadfast-এও একই টোকেন দিন)</label><?= $secretInput('steadfast_webhook_token', $v['steadfast_webhook_token'], 'যেকোনো লম্বা গোপন লেখা') ?></div>
+      <div>
+        <label class="label !text-xs">Auth টোকেন — কপি করে Steadfast-এর Webhook পেজে "Auth token" ঘরে বসান</label>
+        <?php if ($steadfastToken !== ''): ?>
+          <div class="flex gap-2"><input id="sfToken" class="input font-mono !text-xs" value="<?= e($steadfastToken) ?>" readonly onclick="this.select()"><button type="button" class="btn btn-sm" data-copy="#sfToken">কপি</button></div>
+          <button formaction="<?= e(url('settings/steadfast-token')) ?>" formnovalidate class="text-xs text-slate-500 underline mt-1" data-confirm="নতুন টোকেন তৈরি করলে Steadfast-এও নতুনটা বসাতে হবে। চালিয়ে যাবেন?">নতুন টোকেন তৈরি করুন</button>
+        <?php else: ?>
+          <button formaction="<?= e(url('settings/steadfast-token')) ?>" formnovalidate class="btn btn-sm">টোকেন তৈরি করুন</button>
+        <?php endif; ?>
+        <details class="mt-1"><summary class="cursor-pointer text-slate-500">নিজের টোকেন বসাতে চাইলে</summary><div class="mt-1"><?= $secretInput('steadfast_webhook_token', '', 'Steadfast-এ যে টোকেন আছে সেটা এখানে পেস্ট করুন') ?></div></details>
+      </div>
     </div>
     <div class="flex gap-2"><button class="btn btn-primary">সেভ</button></div>
   </form>

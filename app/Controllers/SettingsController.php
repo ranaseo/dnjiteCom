@@ -50,6 +50,8 @@ final class SettingsController
             ],
             'configured' => array_keys(Couriers::configured($b)),
             'pathaoStores' => $_SESSION['_pathao_stores'] ?? null,
+            // Steadfast-এ বসানোর জন্য পুরো টোকেন দেখাতে হয় (সেটিংস পেজ শুধু settings.manage অনুমতিওয়ালারা দেখেন)
+            'steadfastToken' => (string) Settings::get($b, 'steadfast_webhook_token', ''),
         ]);
     }
 
@@ -64,6 +66,13 @@ final class SettingsController
             DB::update('businesses', ['name' => mb_substr($name, 0, 150), 'phone' => $req->str('phone') ?: null, 'address' => $req->str('address') ?: null, 'updated_at' => now()], ['id' => $b]);
             flash('success', 'ব্যবসার তথ্য সেভ হয়েছে');
             redirect('/settings', ['tab' => 'general']);
+        }
+        if ($section === 'steadfast-token') {
+            // Steadfast-এর অনুমোদিত অক্ষর: অক্ষর, সংখ্যা, - _ (base64url তা-ই দেয়)
+            Settings::set($b, 'steadfast_webhook_token', random_token(32));
+            Activity::log('settings.saved', 'settings', null, ['section' => 'steadfast-token']);
+            flash('success', 'নতুন webhook টোকেন তৈরি হয়েছে — কপি করে Steadfast-এর Auth token ঘরে বসান');
+            redirect('/settings', ['tab' => 'couriers']);
         }
         if ($section === 'rotate-webhook') {
             DB::update('businesses', ['webhook_token' => random_token(24)], ['id' => $b]);

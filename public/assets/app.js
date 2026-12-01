@@ -14,6 +14,25 @@
   $('#menuBtn')?.addEventListener('click', () => toggle(sidebar.classList.contains('-translate-x-full')));
   backdrop?.addEventListener('click', () => toggle(false));
 
+  // কপি বোতাম: data-copy="#ইনপুটের-id"
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-copy]');
+    if (!btn) return;
+    e.preventDefault();
+    const src = $(btn.dataset.copy);
+    if (!src) return;
+    const text = src.value ?? src.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      src.select?.();
+      document.execCommand('copy');
+    }
+    const old = btn.textContent;
+    btn.textContent = 'কপি হয়েছে ✓';
+    setTimeout(() => { btn.textContent = old; }, 2000);
+  });
+
   // নিশ্চিত করার প্রশ্ন
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-confirm]');

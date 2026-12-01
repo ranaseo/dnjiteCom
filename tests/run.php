@@ -214,6 +214,12 @@ check('ফাঁকা/মাস্ক করা গোপন ঘর সেভ �
 http('POST', '/settings/steadfast', ['steadfast_webhook_token' => 'new-hook']);
 Settings::flush();
 check('নতুন মান দিলে বদলায়', Settings::get($A['bid'], 'steadfast_webhook_token') === 'new-hook');
+http('POST', '/settings/steadfast-token');
+Settings::flush();
+$gen = (string) Settings::get($A['bid'], 'steadfast_webhook_token');
+check('প্যানেল নিজে টোকেন তৈরি করে (Steadfast-এর অনুমোদিত অক্ষরে)', $gen !== 'new-hook' && strlen($gen) >= 40 && preg_match('/^[A-Za-z0-9_-]+$/', $gen) === 1);
+$page = http('GET', '/settings?tab=couriers');
+check('কুরিয়ার পেজে টোকেন কপির জন্য দেখায়', str_contains($page->body, 'id="sfToken"') && str_contains($page->body, $gen));
 Settings::set($A['bid'], 'steadfast_webhook_token', 'hook-secret');
 
 section('রিটার্ন হলে স্টক ফেরত');
