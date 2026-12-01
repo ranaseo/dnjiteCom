@@ -49,7 +49,7 @@ final class SettingsController
                 'pathao' => url('webhook/pathao/' . $biz['webhook_token']),
             ],
             'configured' => array_keys(Couriers::configured($b)),
-            'pathaoStores' => $_SESSION['_pathao_stores'] ?? null,
+            'pathaoStores' => (is_array($ps = $_SESSION['_pathao_stores'][$b] ?? null) && array_is_list($ps)) ? $ps : null, // দোকান-ভিত্তিক
             // Steadfast-এ বসানোর জন্য পুরো টোকেন দেখাতে হয় (সেটিংস পেজ শুধু settings.manage অনুমতিওয়ালারা দেখেন)
             'steadfastToken' => (string) Settings::get($b, 'steadfast_webhook_token', ''),
         ]);
@@ -131,7 +131,7 @@ final class SettingsController
                 flash('error', 'Pathao টোকেন পাওয়া যায়নি — client ID/secret, মার্চেন্ট ইমেইল ও পাসওয়ার্ড দেখুন');
             } else {
                 $stores = $d->stores();
-                $_SESSION['_pathao_stores'] = array_map(fn($s) => ['id' => $s['store_id'] ?? null, 'name' => $s['store_name'] ?? ''], $stores);
+                $_SESSION['_pathao_stores'][$b] = array_map(fn($s) => ['id' => $s['store_id'] ?? null, 'name' => $s['store_name'] ?? ''], $stores);
                 flash('success', 'Pathao সংযোগ ঠিক আছে। ' . bn(count($stores)) . 'টা স্টোর পাওয়া গেছে — নিচে থেকে Store ID বাছাই করুন।');
             }
         }

@@ -220,6 +220,13 @@ $gen = (string) Settings::get($A['bid'], 'steadfast_webhook_token');
 check('প্যানেল নিজে টোকেন তৈরি করে (Steadfast-এর অনুমোদিত অক্ষরে)', $gen !== 'new-hook' && strlen($gen) >= 40 && preg_match('/^[A-Za-z0-9_-]+$/', $gen) === 1);
 $page = http('GET', '/settings?tab=couriers');
 check('কুরিয়ার পেজে টোকেন কপির জন্য দেখায়', str_contains($page->body, 'id="sfToken"') && str_contains($page->body, $gen));
+$_SESSION['_pathao_stores'][$A['bid']] = [['id' => 555001, 'name' => 'A-এর স্টোর']];
+$pageA = http('GET', '/settings?tab=couriers');
+$_SESSION['user_id'] = $B['uid'];
+$_SESSION['business_id'] = $B['bid']; // সেশনে A-এর স্টোর তালিকা রেখেই দোকান বদল
+$pageB = http('GET', '/settings?tab=couriers');
+check('Pathao স্টোরের তালিকা দোকান আলাদা রাখে', str_contains($pageA->body, '555001') && !str_contains($pageB->body, '555001'));
+actAs($A['uid'], $A['bid']);
 Settings::set($A['bid'], 'steadfast_webhook_token', 'hook-secret');
 
 section('রিটার্ন হলে স্টক ফেরত');

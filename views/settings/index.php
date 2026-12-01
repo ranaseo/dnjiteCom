@@ -84,7 +84,7 @@ $secretInput = fn(string $name, string $value, string $ph = '') => '<input name=
       <div><label class="label">মার্চেন্ট পাসওয়ার্ড</label><input type="password" name="pathao_password" class="input" value="<?= e($v['pathao_password']) ?>" autocomplete="new-password"></div>
       <div><label class="label">Store ID</label>
         <?php if ($pathaoStores): ?>
-          <select name="pathao_store_id" class="input"><?php foreach ($pathaoStores as $st): ?><option value="<?= e($st['id']) ?>" <?= (string) $v['pathao_store_id'] === (string) $st['id'] ? 'selected' : '' ?>><?= e($st['name'] . ' (' . $st['id'] . ')') ?></option><?php endforeach; ?></select>
+          <select name="pathao_store_id" class="input" required><option value="">— স্টোর বাছাই করুন —</option><?php foreach ($pathaoStores as $st): ?><option value="<?= e($st['id']) ?>" <?= (string) $v['pathao_store_id'] === (string) $st['id'] ? 'selected' : '' ?>><?= e($st['name'] . ' (' . $st['id'] . ')') ?></option><?php endforeach; ?></select>
         <?php else: ?>
           <input name="pathao_store_id" class="input num" value="<?= e($v['pathao_store_id']) ?>"><p class="hint">"সংযোগ পরীক্ষা" করলে তালিকা আসবে</p>
         <?php endif; ?>
