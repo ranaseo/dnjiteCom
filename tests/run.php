@@ -207,6 +207,14 @@ http('POST', $path, [], ['Authorization' => 'Bearer hook-secret', 'Content-Type'
 check('দেরিতে আসা পুরোনো ইভেন্ট উপেক্ষা', DB::value('SELECT status FROM shipments WHERE id = ?', [$ship['id']]) === 'delivered');
 $res = http('POST', '/webhook/steadfast/' . $B['token'], [], ['Authorization' => 'Bearer hook-secret', 'Content-Type' => 'application/json'], $payload);
 check('অন্য দোকানের টোকেনে কাজ হয় না', $res->status === 401);
+actAs($A['uid'], $A['bid']);
+http('POST', '/settings/steadfast', ['steadfast_api_key' => Settings::masked($A['bid'], 'steadfast_api_key'), 'steadfast_secret_key' => '', 'steadfast_webhook_token' => '', 'return_charge_steadfast' => '']);
+Settings::flush();
+check('ফাঁকা/মাস্ক করা গোপন ঘর সেভ করলে আগের মান থাকে', Settings::get($A['bid'], 'steadfast_webhook_token') === 'hook-secret' && Settings::get($A['bid'], 'steadfast_secret_key') === 'SEC456');
+http('POST', '/settings/steadfast', ['steadfast_webhook_token' => 'new-hook']);
+Settings::flush();
+check('নতুন মান দিলে বদলায়', Settings::get($A['bid'], 'steadfast_webhook_token') === 'new-hook');
+Settings::set($A['bid'], 'steadfast_webhook_token', 'hook-secret');
 
 section('রিটার্ন হলে স্টক ফেরত');
 $sid2 = (int) DB::value('SELECT id FROM shipments WHERE order_id = ?', [$o2]);

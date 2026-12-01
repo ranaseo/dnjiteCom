@@ -83,7 +83,8 @@ final class SettingsController
             }
             $val = $req->str($f);
             // গোপন ঘরে মাস্ক করা মান (••••) থাকলে বদলাইনি ধরে নিই
-            if (in_array($f, Settings::SECRET_KEYS, true) && str_contains($val, '•')) {
+            // গোপন ঘর ফাঁকা পাঠালেও আগের মান থাকে — নইলে পুরোনো/আরেক ট্যাবের ফর্ম সেভ করলে কী মুছে যায়
+            if (in_array($f, Settings::SECRET_KEYS, true) && ($val === '' || str_contains($val, '•'))) {
                 continue;
             }
             Settings::set($b, $f, $val);
