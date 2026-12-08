@@ -80,6 +80,7 @@ final class OrderService
             ] + $totals);
             self::saveItems($id, $items);
             Activity::log('order.created', 'order', $id, ['source' => $source], $businessId);
+            DB::afterCommit(fn() => Events::orderCreated($id));
             return $id;
         });
     }
@@ -194,6 +195,8 @@ final class OrderService
         if ($to === 'confirmed') {
             SmsService::forOrder((int) $order['id'], 'confirmed');
         }
+        $oid = (int) $order['id'];
+        DB::afterCommit(fn() => Events::orderStatusChanged($oid, $from, $to));
     }
 
     /** একই নম্বরে গত ৩ দিনে খোলা অর্ডার আছে কি না */

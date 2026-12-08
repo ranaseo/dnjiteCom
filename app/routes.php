@@ -3,14 +3,17 @@
 
 use App\Controllers\AuthController;
 use App\Controllers\CodController;
+use App\Controllers\CollectController;
 use App\Controllers\CourierController;
 use App\Controllers\CronController;
 use App\Controllers\CustomerController;
 use App\Controllers\DashboardController;
 use App\Controllers\ExpenseController;
+use App\Controllers\IncompleteController;
 use App\Controllers\OrderController;
 use App\Controllers\ProductController;
 use App\Controllers\ReportController;
+use App\Controllers\ReturnController;
 use App\Controllers\SettingsController;
 use App\Controllers\UserController;
 use App\Controllers\WebhookController;
@@ -26,6 +29,8 @@ $r->get('/cron/courier-sync', [CronController::class, 'courierSync']);
 $r->post('/webhook/steadfast/{token}', [WebhookController::class, 'steadfast']);
 $r->post('/webhook/pathao/{token}', [WebhookController::class, 'pathao']);
 $r->post('/webhook/woocommerce/{token}', [WebhookController::class, 'woocommerce']);
+// ওয়েবসাইটের ব্রাউজার থেকে অসম্পূর্ণ চেকআউট (প্রকাশ্য কী দিয়ে, শুধু তালিকায় লেখে)
+$r->post('/collect/{key}', [CollectController::class, 'checkout']);
 
 $r->group(['csrf'], function ($r) {
     $r->get('/login', [AuthController::class, 'showLogin'], ['guest']);
@@ -52,6 +57,11 @@ $r->group(['auth', 'csrf'], function ($r) {
     $r->get('/orders/{id}/edit', [OrderController::class, 'edit'], ['perm:orders.edit']);
     $r->post('/orders/{id}', [OrderController::class, 'update'], ['perm:orders.edit']);
     $r->post('/orders/{id}/status', [OrderController::class, 'status'], ['perm:orders.confirm']);
+    $r->get('/incomplete-orders', [IncompleteController::class, 'index'], ['perm:orders.edit']);
+    $r->post('/incomplete-orders/{id}/convert', [IncompleteController::class, 'convert'], ['perm:orders.edit']);
+    $r->post('/incomplete-orders/{id}/dismiss', [IncompleteController::class, 'dismiss'], ['perm:orders.edit']);
+    $r->get('/returns', [ReturnController::class, 'index'], ['perm:orders.view']);
+    $r->post('/returns/{id}/receive', [ReturnController::class, 'receive'], ['perm:products.manage']);
 
     // ফ্রড চেক ও গ্রাহক
     $r->get('/fraud', [CustomerController::class, 'fraud'], ['perm:fraud.check']);

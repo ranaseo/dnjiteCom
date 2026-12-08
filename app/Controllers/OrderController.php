@@ -79,6 +79,20 @@ final class OrderController
 
     public function create(Request $req): string
     {
+        // অসম্পূর্ণ অর্ডার থেকে এলে ফর্মে তথ্য বসানো (old() একবারই দেখায়)
+        if (isset($_SESSION['_prefill_order'])) {
+            $p = $_SESSION['_prefill_order'];
+            unset($_SESSION['_prefill_order']);
+            $rows = [];
+            foreach ($p['items'] as $i) {
+                $pid = !empty($i['sku']) ? DB::value('SELECT id FROM products WHERE business_id = ? AND sku = ?', [bid(), $i['sku']]) : null;
+                $rows[] = ['product_id' => $pid ?: '', 'name' => $i['name'], 'qty' => $i['qty'], 'price' => $i['qty'] > 0 ? round($i['price'] / $i['qty'], 2) : $i['price']];
+            }
+            $_SESSION['_old'] = [
+                'recipient_name' => $p['recipient_name'], 'recipient_phone' => $p['recipient_phone'], 'recipient_address' => $p['recipient_address'],
+                'source' => $p['source'], 'note' => $p['note'],
+            ] + ($rows ? ['items' => $rows] : []);
+        }
         return view('orders/form', [
             'title' => 'নতুন অর্ডার',
             'order' => null,

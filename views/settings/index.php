@@ -1,13 +1,36 @@
 <?php
 use App\Services\Couriers\Couriers;
 
-$tabs = ['general' => 'সাধারণ', 'couriers' => 'কুরিয়ার', 'sms' => 'SMS', 'fraud' => 'ফ্রড চেক', 'integrations' => 'ওয়েবসাইট সংযোগ'];
+$tabs = ['general' => 'সাধারণ', 'couriers' => 'কুরিয়ার', 'sms' => 'SMS', 'telegram' => 'Telegram', 'tracking' => 'বিজ্ঞাপন ট্র্যাকিং', 'fraud' => 'ফ্রড চেক', 'integrations' => 'ওয়েবসাইট সংযোগ'];
 if (!isset($tabs[$tab])) {
     $tab = $tab === 'webhooks' ? 'couriers' : 'general';
 }
 $newSecret = $_SESSION['_new_secret'] ?? null;
 unset($_SESSION['_new_secret']);
 $secretInput = fn(string $name, string $value, string $ph = '') => '<input name="' . e($name) . '" class="input font-mono" value="' . e($value) . '" placeholder="' . e($ph) . '" autocomplete="off">';
+// গোপন ঘর + (মান থাকলে) "মুছে ফেলুন" টিক
+$secretWithClear = fn(string $name, string $value, string $ph = '') => $secretInput($name, $value, $ph)
+    . ($value !== '' ? '<label class="flex items-center gap-1.5 text-xs text-slate-500 mt-1"><input type="checkbox" name="' . e($name) . '__clear" value="1"> মুছে ফেলুন</label>' : '');
+$outboxTable = function (array $rows, string $tab): string {
+    if (!$rows) {
+        return '<p class="text-sm text-slate-500">এখনো কিছু পাঠানো হয়নি।</p>';
+    }
+    $badge = ['sent' => 'bg-green-100 text-green-800', 'pending' => 'bg-amber-100 text-amber-800', 'sending' => 'bg-sky-100 text-sky-800', 'failed' => 'bg-rose-100 text-rose-800'];
+    $label = ['sent' => 'পাঠানো হয়েছে', 'pending' => 'অপেক্ষায়', 'sending' => 'পাঠানো হচ্ছে', 'failed' => 'ব্যর্থ'];
+    $h = '<div class="overflow-x-auto"><table class="tbl"><tr><th>কোথায়</th><th>অর্ডার</th><th>অবস্থা</th><th>সময়</th><th></th></tr>';
+    foreach ($rows as $r) {
+        $h .= '<tr><td>' . e(['meta' => 'Meta', 'tiktok' => 'TikTok', 'ga4' => 'GA4', 'telegram' => 'Telegram'][$r['kind']] ?? $r['kind']) . '</td>'
+            . '<td class="text-sm">' . e((string) $r['label']) . '</td>'
+            . '<td><span class="badge ' . ($badge[$r['status']] ?? '') . '">' . e($label[$r['status']] ?? $r['status']) . '</span>'
+            . ($r['last_error'] ? '<div class="text-xs text-rose-700 mt-1 max-w-72">' . e($r['last_error']) . '</div>' : '') . '</td>'
+            . '<td class="text-xs text-slate-500 whitespace-nowrap">' . e(bn_date((string) ($r['sent_at'] ?? $r['created_at']), true)) . '</td><td>';
+        if ($r['status'] === 'failed') {
+            $h .= '<form method="post" action="' . e(url('settings/outbox-retry')) . '">' . csrf_field() . '<input type="hidden" name="id" value="' . (int) $r['id'] . '"><input type="hidden" name="tab" value="' . e($tab) . '"><button class="btn btn-sm">আবার পাঠান</button></form>';
+        }
+        $h .= '</td></tr>';
+    }
+    return $h . '</table></div>';
+};
 ?>
 <h1 class="text-xl font-semibold text-slate-900">সেটিংস</h1>
 <div class="flex gap-1 overflow-x-auto bg-slate-100 rounded-xl p-1">
@@ -108,6 +131,67 @@ $secretInput = fn(string $name, string $value, string $ph = '') => '<input name=
 <p class="text-xs text-slate-500">ভুল কী দিয়ে বারবার চেষ্টা করলে Steadfast এক ঘণ্টার জন্য অ্যাকাউন্ট লক করে — একবার পরীক্ষা করে ঠিক করুন।</p>
 <?php endif; ?>
 
+<?php if ($tab === 'telegram'): ?>
+<div class="grid lg:grid-cols-2 gap-4">
+<form method="post" action="<?= e(url('settings/telegram')) ?>" class="card card-b space-y-4">
+  <?= csrf_field() ?>
+  <h2 class="font-semibold">Telegram-এ অর্ডারের খবর</h2>
+  <ol class="text-xs text-slate-600 list-decimal pl-5 space-y-1">
+    <li>Telegram-এ <b>@BotFather</b>-কে <code>/newbot</code> লিখে একটা বট বানান — সে একটা <b>token</b> দেবে।</li>
+    <li>বটটাকে আপনার গ্রুপে যোগ করুন (বা চ্যানেলে অ্যাডমিন বানান), গ্রুপে যেকোনো একটা মেসেজ দিন।</li>
+    <li>গ্রুপের <b>chat id</b> জানতে <b>@RawDataBot</b>-কে গ্রুপে যোগ করলে সে দেখিয়ে দেবে (সাধারণত -100 দিয়ে শুরু)।</li>
+  </ol>
+  <div><label class="label">Bot token</label><?= $secretWithClear('telegram_bot_token', $v['telegram_bot_token'], '123456789:AA…') ?></div>
+  <div><label class="label">Chat id</label><input name="telegram_chat_id" class="input font-mono" value="<?= e($v['telegram_chat_id']) ?>" placeholder="-1001234567890 বা @channelname"></div>
+  <div class="space-y-1.5">
+    <div class="label">কখন বার্তা যাবে</div>
+    <?php foreach (App\Services\Telegram::EVENTS as $k => $label): ?>
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="telegram_on_<?= e($k) ?>" value="1" <?= ($v['telegram_on_' . $k] ?? '') === '1' ? 'checked' : '' ?>> <?= e($label) ?></label>
+    <?php endforeach; ?>
+  </div>
+  <div class="flex gap-2"><button class="btn btn-primary">সেভ</button>
+    <button formaction="<?= e(url('settings/test-telegram')) ?>" class="btn">পরীক্ষামূলক বার্তা পাঠান</button></div>
+  <p class="hint">আগে সেভ করুন, তারপর পরীক্ষা। প্রতিটা দোকানের জন্য আলাদা গ্রুপ রাখতে পারেন, বা একই গ্রুপ — বার্তায় দোকানের নাম থাকে।</p>
+</form>
+<div class="card"><div class="card-h"><h2>সাম্প্রতিক পাঠানো</h2></div><div class="card-b"><?= $outboxTable(array_values(array_filter($outbox, fn($r) => $r['kind'] === 'telegram')), 'telegram') ?></div></div>
+</div>
+<?php endif; ?>
+
+<?php if ($tab === 'tracking'): ?>
+<div class="card card-b mb-4 text-sm text-slate-700 space-y-1.5">
+  <p><b>কী হয়:</b> অর্ডার কনফার্ম বা আসলে ডেলিভারি হলে সেই খবর সার্ভার থেকে সরাসরি Meta, TikTok আর Google Analytics-এ যায়। ফলে বিজ্ঞাপন শেখে কোন ক্লিক থেকে <b>আসল বিক্রি</b> হয়েছে — বাতিল বা রিটার্ন হওয়া অর্ডার নয়।</p>
+  <p>গ্রাহকের ফোন, নামের প্রথম অংশ আর জেলা SHA-256 করে (এনক্রিপ্ট করা আকারে) পাঠানো হয়, যেমন প্ল্যাটফর্মগুলো চায়।</p>
+  <p class="text-amber-800">⚠️ ওয়েবসাইটের পিক্সেল/প্লাগইন যদি চেকআউটেই <b>Purchase</b> পাঠায়, এখানে একই নাম দিলে বিক্রি দুবার গোনা হবে। তখন ডেলিভারির ইভেন্টের নাম আলাদা দিন (যেমন <code>DeliveredPurchase</code>) আর Meta-তে সেটা দিয়ে Custom Conversion বানিয়ে অপটিমাইজ করুন।</p>
+</div>
+<div class="grid lg:grid-cols-3 gap-4">
+  <?php
+  $platformCards = [
+      'meta' => ['title' => 'Meta (Facebook/Instagram)', 'id' => ['meta_pixel_id', 'Pixel ID', '১৫-১৬ অঙ্কের সংখ্যা'], 'secret' => ['meta_capi_token', 'Conversions API Access Token', 'Events Manager → Settings → Generate access token'], 'test' => ['meta_test_code', 'Test event code (ঐচ্ছিক)', 'TEST12345'], 'events' => 'Purchase, Lead, বা নিজের নাম'],
+      'tiktok' => ['title' => 'TikTok', 'id' => ['tiktok_pixel_code', 'Pixel Code', 'C1A2B3…'], 'secret' => ['tiktok_access_token', 'Events API Access Token', 'Events Manager → Settings → Generate'], 'test' => ['tiktok_test_code', 'Test event code (ঐচ্ছিক)', 'TEST12345'], 'events' => 'CompletePayment, PlaceAnOrder'],
+      'ga4' => ['title' => 'Google Analytics 4', 'id' => ['ga4_measurement_id', 'Measurement ID', 'G-XXXXXXXXXX'], 'secret' => ['ga4_api_secret', 'Measurement Protocol API secret', 'Admin → Data streams → Measurement Protocol API secrets'], 'test' => null, 'events' => 'purchase'],
+  ];
+  foreach ($platformCards as $p => $c): ?>
+  <form method="post" action="<?= e(url('settings/tracking')) ?>" class="card card-b space-y-3">
+    <?= csrf_field() ?>
+    <div class="flex items-center justify-between"><h2 class="font-semibold"><?= e($c['title']) ?></h2>
+      <span class="badge <?= $trackingReady[$p] ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-600' ?>"><?= $trackingReady[$p] ? 'চালু' : 'সেটআপ হয়নি' ?></span></div>
+    <div><label class="label"><?= e($c['id'][1]) ?></label><input name="<?= e($c['id'][0]) ?>" class="input font-mono" value="<?= e($v[$c['id'][0]]) ?>" placeholder="<?= e($c['id'][2]) ?>"></div>
+    <div><label class="label"><?= e($c['secret'][1]) ?></label><?= $secretWithClear($c['secret'][0], $v[$c['secret'][0]]) ?><p class="hint"><?= e($c['secret'][2]) ?></p></div>
+    <?php if ($c['test']): ?><div><label class="label"><?= e($c['test'][1]) ?></label><input name="<?= e($c['test'][0]) ?>" class="input font-mono" value="<?= e($v[$c['test'][0]]) ?>" placeholder="<?= e($c['test'][2]) ?>"><p class="hint">থাকলে সব ইভেন্ট শুধু "Test events"-এ যাবে — পরীক্ষা শেষে মুছে দিন।</p></div><?php endif; ?>
+    <?php foreach (App\Services\Tracking::TRIGGERS as $t => $tl): ?>
+      <div><label class="label"><?= e($tl) ?> ইভেন্ট</label><input name="<?= e("{$p}_event_{$t}") ?>" class="input font-mono" value="<?= e($v["{$p}_event_{$t}"]) ?>" placeholder="ফাঁকা = পাঠাবে না"></div>
+    <?php endforeach; ?>
+    <p class="hint">যেমন: <?= e($c['events']) ?>। ডেলিভারির মূল্য = আসলে যা আদায় হয়েছে (আংশিক ডেলিভারিতে কম)।</p>
+    <div class="flex gap-2"><button class="btn btn-primary">সেভ</button>
+      <button formaction="<?= e(url('settings/test-' . $p)) ?>" class="btn">পরীক্ষা</button></div>
+  </form>
+  <?php endforeach; ?>
+</div>
+<p class="hint mt-2">Google Ads: GA4-কে Google Ads-এর সাথে লিংক করে GA4-এর <code>purchase</code> কনভার্সন Google Ads-এ import করুন — আলাদা সেটআপ লাগে না।</p>
+<div class="card mt-4"><div class="card-h"><h2>সাম্প্রতিক পাঠানো ইভেন্ট</h2><span class="text-xs text-slate-500">ব্যর্থ হলে ১, ৪, ৯, ১৬, ২৫ মিনিট পরে নিজে থেকে আবার চেষ্টা</span></div>
+  <div class="card-b"><?= $outboxTable(array_values(array_filter($outbox, fn($r) => $r['kind'] !== 'telegram')), 'tracking') ?></div></div>
+<?php endif; ?>
+
 <?php if ($tab === 'sms'): ?>
 <form method="post" action="<?= e(url('settings/sms')) ?>" class="card card-b space-y-4 max-w-3xl">
   <?= csrf_field() ?>
@@ -165,6 +249,13 @@ $secretInput = fn(string $name, string $value, string $ph = '') => '<input name=
           <div class="text-xs text-slate-500">Delivery URL:</div>
           <div class="font-mono text-xs break-all bg-slate-50 border rounded px-2 py-1 select-all"><?= e(url('webhook/woocommerce/' . $i['token'])) ?></div>
           <div class="text-xs text-slate-500">শেষ অর্ডার এসেছে: <?= bn_date($i['last_received_at'], true) ?></div>
+          <?php if ($i['public_key']): ?>
+          <details class="pt-1"><summary class="cursor-pointer text-xs text-emerald-700">অসম্পূর্ণ অর্ডার ধরার স্ক্রিপ্ট</summary>
+            <p class="text-xs text-slate-600 mt-1">চেকআউটে ফোন নম্বর দিয়ে অর্ডার না করে চলে গেলে "অসম্পূর্ণ অর্ডার" তালিকায় আসবে। ওয়েবসাইটের ফুটারে বসান — যেমন <b>Header Footer Code Manager</b> বা <b>WPCode</b> প্লাগইন দিয়ে, শুধু Checkout পেজে।</p>
+            <div class="flex gap-2 mt-1 items-start"><textarea id="snip<?= (int) $i['id'] ?>" rows="3" readonly class="input font-mono !text-xs" onclick="this.select()"><?= e(App\Services\IncompleteService::snippet($i['public_key'])) ?></textarea>
+              <button type="button" class="btn btn-sm" data-copy="#snip<?= (int) $i['id'] ?>">কপি</button></div>
+          </details>
+          <?php endif; ?>
         </li>
       <?php endforeach; ?>
       <?php if (!$integrations): ?><li class="p-6 text-center text-sm text-slate-500">কোনো স্টোর যুক্ত নেই</li><?php endif; ?>

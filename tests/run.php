@@ -26,6 +26,11 @@ use App\Services\Settings;
 use App\Services\SettlementService;
 use App\Services\ShipmentService;
 use App\Services\WooImporter;
+use App\Services\StockService;
+use App\Services\Events;
+use App\Services\Telegram;
+use App\Services\Tracking;
+use App\Services\Outbox;
 
 App\Core\Env::set('APP_KEY', Crypto::generateKey());
 App\Core\Env::set('APP_URL', 'http://test.local');
@@ -234,6 +239,7 @@ $sid2 = (int) DB::value('SELECT id FROM shipments WHERE order_id = ?', [$o2]);
 Settings::set($A['bid'], 'default_return_charge', '60');
 ShipmentService::applyStatus(DB::one('SELECT * FROM shipments WHERE id = ?', [$sid2]), 'returned', 'cancelled', 'test');
 check('অর্ডার রিটার্ন', DB::value('SELECT status FROM orders WHERE id = ?', [$o2]) === 'returned');
+check('রিটার্ন তালিকায় অপেক্ষমাণ', DB::value('SELECT status FROM returns WHERE order_id = ?', [$o2]) === 'pending');
 check('রিটার্ন চার্জ বসেছে', (float) DB::value('SELECT return_charge FROM shipments WHERE id = ?', [$sid2]) === 60.0);
 ShipmentService::applyStatus(DB::one('SELECT * FROM shipments WHERE id = ?', [$sid2]), 'in_transit', 'x', 'test');
 check('চূড়ান্ত অবস্থা থেকে পেছনে যায় না', DB::value('SELECT status FROM shipments WHERE id = ?', [$sid2]) === 'returned');
@@ -399,9 +405,148 @@ $_SESSION['_csrf'] = 'tok';
 http('POST', '/login', ['_token' => 'tok', 'login' => '০১৭১১১১১১১১', 'password' => 'secret123']);
 check('বাংলা অঙ্কের নম্বরে লগইন', ($_SESSION['user_id'] ?? null) === $A['uid']);
 
+// ---------------------------------------------------------------
+section('রিটার্ন: হাতে পেলে তবেই স্টক');
+actAs($A['uid'], $A['bid']);
+$rp = DB::insert('products', ['business_id' => $A['bid'], 'name' => 'রিটার্ন-পণ্য', 'sku' => 'RT-1', 'sale_price' => 500, 'cost_price' => 300, 'stock' => 10, 'low_stock_alert' => 1, 'is_active' => 1, 'created_at' => now(), 'updated_at' => now()]);
+$ro = OrderService::create($A['bid'], ['recipient_name' => 'করিম', 'recipient_phone' => '01933333333', 'recipient_address' => 'বাসা ৫, রোড ২, ধানমন্ডি, ঢাকা', 'delivery_charge' => 80], [['product_id' => $rp, 'name' => 'রিটার্ন-পণ্য', 'qty' => 3, 'price' => 500]]);
+OrderService::changeStatus(OrderService::find($A['bid'], $ro), 'confirmed');
+StockService::deductForOrder(OrderService::find($A['bid'], $ro));
+$rs = DB::insert('shipments', ['business_id' => $A['bid'], 'order_id' => $ro, 'courier' => 'steadfast', 'consignment_id' => 'RT9', 'status' => 'in_transit', 'cod_expected' => 1580, 'created_at' => now(), 'updated_at' => now()]);
+DB::update('orders', ['status' => 'in_transit'], ['id' => $ro]);
+check('বুকিংয়ের পর স্টক ৭', (int) DB::value('SELECT stock FROM products WHERE id = ?', [$rp]) === 7);
+ShipmentService::applyStatus(DB::one('SELECT * FROM shipments WHERE id = ?', [$rs]), 'returned', 'cancelled', 'test');
+check('কুরিয়ার রিটার্ন দেখালে স্টক এখনো ৭ (পণ্য হাতে আসেনি)', (int) DB::value('SELECT stock FROM products WHERE id = ?', [$rp]) === 7);
+$ret = DB::one('SELECT * FROM returns WHERE order_id = ?', [$ro]);
+check('রিটার্ন তৈরি, চার্জসহ', $ret && $ret['status'] === 'pending' && (float) $ret['return_charge'] === 60.0);
+$itemId = (int) DB::value('SELECT id FROM order_items WHERE order_id = ?', [$ro]);
+$res = http('POST', '/returns/' . $ret['id'] . '/receive', ['good' => [$itemId => 2], 'note' => '১টা ছেঁড়া']);
+$ret = DB::one('SELECT * FROM returns WHERE order_id = ?', [$ro]);
+check('গ্রহণ: ২টা ভালো স্টকে, ১টা নষ্ট', $res->status === 302 && (int) DB::value('SELECT stock FROM products WHERE id = ?', [$rp]) === 9 && $ret['status'] === 'received' && (int) $ret['damaged_qty'] === 1);
+$res = http('POST', '/returns/' . $ret['id'] . '/receive', ['good' => [$itemId => 3]]);
+check('একই রিটার্ন দুবার গ্রহণ হয় না', (int) DB::value('SELECT stock FROM products WHERE id = ?', [$rp]) === 9);
+check('রিটার্ন পেজ', http('GET', '/returns')->status === 200 && http('GET', '/returns?status=received')->status === 200);
+
+// ---------------------------------------------------------------
+section('বিজ্ঞাপন ট্র্যাকিং (Meta/TikTok/GA4)');
+foreach (['meta_pixel_id' => '123456789012345', 'meta_capi_token' => 'EAAtoken', 'tiktok_pixel_code' => 'CTT123', 'tiktok_access_token' => 'tt-token', 'ga4_measurement_id' => 'G-ABC123', 'ga4_api_secret' => 'gasecret', 'meta_event_confirmed' => 'Lead'] as $k => $v) {
+    Settings::set($A['bid'], $k, $v);
+}
+$calls = [];
+HttpClient::fake(function ($m, $url, $h, $body) use (&$calls) {
+    $calls[] = ['url' => $url, 'headers' => $h, 'body' => $body];
+    if (str_contains($url, 'graph.facebook.com')) {
+        return ['status' => 200, 'body' => '{"events_received":1}'];
+    }
+    if (str_contains($url, 'tiktok')) {
+        return ['status' => 200, 'body' => '{"code":0,"message":"OK"}'];
+    }
+    if (str_contains($url, 'google-analytics')) {
+        return ['status' => 204, 'body' => ''];
+    }
+    if (str_contains($url, 'api.telegram.org')) {
+        return ['status' => 200, 'body' => '{"ok":true}'];
+    }
+    return ['status' => 404, 'body' => '{}'];
+});
+$to = OrderService::create($A['bid'], ['recipient_name' => 'Sumon Ahmed', 'recipient_phone' => '01944444444', 'recipient_address' => 'বাসা ১, মিরপুর, ঢাকা', 'delivery_charge' => 100], [['product_id' => $rp, 'name' => 'রিটার্ন-পণ্য', 'qty' => 2, 'price' => 500]]);
+OrderService::changeStatus(OrderService::find($A['bid'], $to), 'confirmed');
+check('কনফার্মে শুধু Meta-র Lead জমা (বাকিদের কনফার্ম ইভেন্ট ফাঁকা)', DB::value("SELECT COUNT(*) FROM outbox WHERE business_id = ? AND ref = ?", [$A['bid'], "order:$to:confirmed"]) == 1);
+$d = Outbox::drain(5, 50);
+$meta = array_values(array_filter($calls, fn($c) => str_contains($c['url'], 'graph.facebook.com')))[0] ?? null;
+check('Meta-তে পাঠানো হলো', $d['sent'] >= 1 && $meta && str_contains($meta['url'], '/123456789012345/events'));
+check('ফোন 8801… করে SHA-256', $meta && $meta['body']['data'][0]['user_data']['ph'][0] === hash('sha256', '8801944444444'));
+check('নামের প্রথম অংশ হ্যাশ, কাঁচা নাম যায় না', $meta && $meta['body']['data'][0]['user_data']['fn'][0] === hash('sha256', 'sumon') && !str_contains(json_encode($meta['body']), 'Sumon'));
+check('মূল্য ও মুদ্রা', $meta && $meta['body']['data'][0]['custom_data']['value'] == 1100 && $meta['body']['data'][0]['custom_data']['currency'] === 'BDT' && $meta['body']['data'][0]['event_name'] === 'Lead');
+$ts = DB::insert('shipments', ['business_id' => $A['bid'], 'order_id' => $to, 'courier' => 'steadfast', 'consignment_id' => 'TR1', 'status' => 'in_transit', 'cod_expected' => 1100, 'created_at' => now(), 'updated_at' => now()]);
+DB::update('orders', ['status' => 'in_transit'], ['id' => $to]);
+$calls = [];
+ShipmentService::applyStatus(DB::one('SELECT * FROM shipments WHERE id = ?', [$ts]), 'delivered', 'delivered', 'test');
+Outbox::drain(5, 50);
+$byHost = fn($h) => array_values(array_filter($calls, fn($c) => str_contains($c['url'], $h)));
+check('ডেলিভারিতে তিন প্ল্যাটফর্মেই গেল', count($byHost('graph.facebook.com')) === 1 && count($byHost('tiktok')) === 1 && count($byHost('google-analytics')) === 1);
+check('Meta Purchase, TikTok CompletePayment, GA4 purchase', ($byHost('graph.facebook.com')[0]['body']['data'][0]['event_name'] ?? '') === 'Purchase'
+    && ($byHost('tiktok')[0]['body']['data'][0]['event'] ?? '') === 'CompletePayment' && ($byHost('google-analytics')[0]['body']['events'][0]['name'] ?? '') === 'purchase');
+check('TikTok ফোন +8801… হ্যাশ, টোকেন হেডারে', ($byHost('tiktok')[0]['body']['data'][0]['user']['phone'] ?? '') === hash('sha256', '+8801944444444') && ($byHost('tiktok')[0]['headers']['Access-Token'] ?? '') === 'tt-token');
+check('GA4 transaction_id = ইনভয়েস', ($byHost('google-analytics')[0]['body']['events'][0]['params']['transaction_id'] ?? '') === DB::value('SELECT invoice FROM orders WHERE id = ?', [$to]));
+$calls = [];
+Events::orderStatusChanged($to, 'in_transit', 'delivered');
+Outbox::drain(5, 50);
+check('একই ইভেন্ট দুবার যায় না', count($calls) === 0);
+
+// ব্যর্থ হলে পরে আবার, ভুল টোকেন হলে থামে
+HttpClient::fake(fn($m, $url) => str_contains($url, 'graph.facebook.com') ? ['status' => 500, 'body' => '{"error":{"message":"temporary"}}'] : ['status' => 400, 'body' => '{"code":40001,"message":"bad token"}']);
+$tf = sampleOrder($A['bid'], '01955555555');
+OrderService::changeStatus(OrderService::find($A['bid'], $tf), 'confirmed');
+Outbox::drain(5, 50);
+$row = DB::one('SELECT * FROM outbox WHERE ref = ? AND kind = ?', ["order:$tf:confirmed", 'meta']);
+check('সাময়িক ভুলে আবার চেষ্টার সারিতে', $row['status'] === 'pending' && (int) $row['attempts'] === 1 && $row['next_at'] > now() && str_contains($row['last_error'], 'temporary'));
+Settings::set($A['bid'], 'tiktok_event_confirmed', 'PlaceAnOrder');
+$tf2 = sampleOrder($A['bid'], '01966666666');
+OrderService::changeStatus(OrderService::find($A['bid'], $tf2), 'confirmed');
+Outbox::drain(5, 50);
+check('ভুল টোকেনে সাথে সাথে ব্যর্থ (বারবার চেষ্টা নয়)', DB::value('SELECT status FROM outbox WHERE ref = ? AND kind = ?', ["order:$tf2:confirmed", 'tiktok']) === 'failed');
+Settings::set($A['bid'], 'tiktok_event_confirmed', '');
+
+// সেটিংস যাচাই
+$res = http('POST', '/settings/tracking', ['ga4_measurement_id' => 'UA-123']);
+check('ভুল GA4 আইডি গ্রহণ হয় না', $res->status === 302 && Settings::get($A['bid'], 'ga4_measurement_id') === 'G-ABC123');
+$res = http('POST', '/settings/tracking', ['meta_event_delivered' => 'DeliveredPurchase', 'meta_capi_token' => '']);
+check('ইভেন্টের নাম বদলায়, ফাঁকা টোকেনে পুরোনো টোকেন থাকে', Settings::get($A['bid'], 'meta_event_delivered') === 'DeliveredPurchase' && Settings::get($A['bid'], 'meta_capi_token') === 'EAAtoken');
+http('POST', '/settings/tracking', ['meta_capi_token__clear' => '1']);
+check('"মুছে ফেলুন" দিলে টোকেন সরে, Meta বন্ধ', !Tracking::configured($A['bid'], 'meta'));
+check('Meta টেস্ট — টেস্ট কোড ছাড়া আসল রিপোর্টে পাঠায় না', Tracking::test($A['bid'], 'meta')['ok'] === false);
+check('ট্র্যাকিং পেজ', http('GET', '/settings?tab=tracking')->status === 200);
+
+// ---------------------------------------------------------------
+section('Telegram');
+HttpClient::fake(function ($m, $url, $h, $body) use (&$calls) {
+    $calls[] = ['url' => $url, 'body' => $body];
+    return str_contains($url, 'api.telegram.org') ? ['status' => 200, 'body' => '{"ok":true}'] : ['status' => 200, 'body' => '{"events_received":1}'];
+});
+$res = http('POST', '/settings/telegram', ['telegram_bot_token' => 'not-a-token', 'telegram_chat_id' => '-1001234567890']);
+check('ভুল bot token গ্রহণ হয় না', Settings::get($A['bid'], 'telegram_bot_token') === null);
+http('POST', '/settings/telegram', ['telegram_bot_token' => '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsawQ', 'telegram_chat_id' => '-1001234567890', 'telegram_on_new' => '1', 'telegram_on_delivered' => '1']);
+check('Telegram সেভ', Settings::get($A['bid'], 'telegram_chat_id') === '-1001234567890' && Telegram::enabled($A['bid'], 'new') && !Telegram::enabled($A['bid'], 'cancelled'));
+$calls = [];
+$res = http('POST', '/orders', ['recipient_name' => 'Tg <b>Test</b>', 'recipient_phone' => '01977777777', 'recipient_address' => 'বাসা ৯, উত্তরা, ঢাকা', 'delivery_charge' => '100', 'source' => 'phone', 'items' => [['name' => 'শাড়ি', 'qty' => '1', 'price' => '1500']]]);
+$tg = array_values(array_filter($calls, fn($c) => str_contains($c['url'], 'api.telegram.org')));
+check('নতুন অর্ডারে রিকোয়েস্টের শেষেই Telegram গেল', count($tg) === 1 && str_contains($tg[0]['url'], '/bot123456789:') && $tg[0]['body']['chat_id'] === '-1001234567890');
+check('বার্তায় ইনভয়েস, HTML নিরাপদ', $tg && str_contains($tg[0]['body']['text'], 'নতুন অর্ডার') && str_contains($tg[0]['body']['text'], '&lt;b&gt;Test') && $tg[0]['body']['parse_mode'] === 'HTML');
+$calls = [];
+http('POST', '/settings/test-telegram');
+check('পরীক্ষামূলক বার্তা', count($calls) === 1 && str_contains($calls[0]['body']['text'], 'পরীক্ষামূলক'));
+check('Telegram পেজ', http('GET', '/settings?tab=telegram')->status === 200);
+Settings::set($A['bid'], 'telegram_bot_token', null);
+HttpClient::fake(null);
+
+// ---------------------------------------------------------------
+section('অসম্পূর্ণ অর্ডার');
+http('GET', '/settings?tab=integrations'); // পুরোনো স্টোরের প্রকাশ্য কী তৈরি হয়
+$pk = (string) DB::value('SELECT public_key FROM integrations WHERE token = ?', [$intToken]);
+check('স্টোরের প্রকাশ্য কী ও স্ক্রিপ্ট', strlen($pk) >= 16 && str_contains(App\Services\IncompleteService::snippet($pk), '/collect/' . $pk));
+$_SESSION = [];
+$cart = ['session' => 'sess12345abc', 'phone' => '০১৮৮৮৮৮৮৮৮৮', 'name' => 'Rina', 'address' => 'Mirpur 2, Dhaka', 'items' => [['name' => 'Kurti', 'qty' => 2, 'price' => 2400]], 'total' => 2480, 'url' => 'https://shop.test/checkout'];
+$res = http('POST', '/collect/' . $pk, [], ['Content-Type' => 'text/plain', 'X-Forwarded-For' => '203.0.113.5'], json_encode($cart));
+$ic = DB::one('SELECT * FROM incomplete_orders WHERE session_key = ?', ['sess12345abc']);
+check('লগইন/CSRF ছাড়া ২০৪, তালিকায় এলো', $res->status === 204 && $ic && $ic['phone'] === '01888888888' && $ic['status'] === 'open' && (int) $ic['business_id'] === $A['bid']);
+check('CORS হেডার', ($res->headers['Access-Control-Allow-Origin'] ?? '') === '*');
+http('POST', '/collect/' . $pk, [], ['Content-Type' => 'text/plain'], json_encode(['address' => 'Mirpur 2, Road 5, Dhaka'] + $cart));
+check('একই সেশন — নতুন সারি নয়, আপডেট', (int) DB::value('SELECT COUNT(*) FROM incomplete_orders WHERE phone = ?', ['01888888888']) === 1 && str_contains((string) DB::value('SELECT address FROM incomplete_orders WHERE session_key = ?', ['sess12345abc']), 'Road 5'));
+http('POST', '/collect/' . $pk, [], [], json_encode(['session' => 'sess2xxxxxx', 'phone' => '0171']));
+check('অসম্পূর্ণ নম্বর রাখা হয় না', !DB::value('SELECT id FROM incomplete_orders WHERE session_key = ?', ['sess2xxxxxx']));
+$res = http('POST', '/collect/wrongkey123', [], [], json_encode($cart + ['session' => 'sess3xxxxxx']));
+check('ভুল কী — কিছু লেখা হয় না', $res->status === 204 && !DB::value('SELECT id FROM incomplete_orders WHERE session_key = ?', ['sess3xxxxxx']));
+actAs($A['uid'], $A['bid']);
+check('অসম্পূর্ণ অর্ডার পেজ', http('GET', '/incomplete-orders')->status === 200);
+$res = http('POST', '/incomplete-orders/' . $ic['id'] . '/convert');
+check('অর্ডার বানান → ফর্মে তথ্য', $res->status === 302 && str_contains(http('GET', '/orders/create')->body, '01888888888'));
+$co = sampleOrder($A['bid'], '01888888888');
+check('একই নম্বরে অর্ডার হলে নিজে থেকে "অর্ডার হয়েছে"', DB::value('SELECT status FROM incomplete_orders WHERE id = ?', [$ic['id']]) === 'converted' && (int) DB::value('SELECT order_id FROM incomplete_orders WHERE id = ?', [$ic['id']]) === $co);
+
 section('সব পেজ চলে (HTTP ২০০)');
 actAs($A['uid'], $A['bid']);
-$pages = ['/', '/orders', '/orders/create', "/orders/$oid", '/fraud?phone=01755555555', '/customers', '/products', '/products/create', "/products/$pid/edit", '/courier', '/shipments', "/labels?orders=$oid", '/cod', '/cod/import', '/cod/1', '/expenses', '/reports/profit', '/activity', '/settings', '/settings?tab=couriers', '/settings?tab=sms', '/settings?tab=integrations', '/users', '/profile'];
+$pages = ['/', '/orders', '/orders/create', "/orders/$oid", '/fraud?phone=01755555555', '/customers', '/products', '/products/create', "/products/$pid/edit", '/courier', '/shipments', "/labels?orders=$oid", '/cod', '/cod/import', '/cod/1', '/expenses', '/reports/profit', '/activity', '/settings', '/settings?tab=couriers', '/settings?tab=sms', '/settings?tab=integrations', '/settings?tab=tracking', '/settings?tab=telegram', '/incomplete-orders', '/returns', '/users', '/profile'];
 $bad = [];
 foreach ($pages as $pg) {
     $r = http('GET', $pg);

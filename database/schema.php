@@ -66,9 +66,11 @@ return [
             'secret' => 'text|null',
             'is_active' => 'bool|default:1',
             'last_received_at' => 'datetime|null',
+            // ওয়েবসাইটের ব্রাউজার থেকে অসম্পূর্ণ চেকআউট পাঠানোর প্রকাশ্য কী (গোপন নয়, শুধু স্টোর চেনায়)
+            'public_key' => 'string:40|null',
             'created_at' => 'datetime|null',
         ],
-        'indexes' => [['token', true]],
+        'indexes' => [['token', true], ['public_key', true]],
     ],
     'customers' => [
         'columns' => [
@@ -310,5 +312,63 @@ return [
             'created_at' => 'datetime|null',
         ],
         'indexes' => [['key', false]],
+    ],
+    // বাইরের সার্ভিসে পাঠানোর সারি (Meta/TikTok/GA4/Telegram) — ব্যর্থ হলে পরে আবার চেষ্টা
+    'outbox' => [
+        'columns' => [
+            'id' => 'id',
+            'business_id' => 'fk',
+            'kind' => 'string:20',
+            'ref' => 'string:80|null',
+            'payload' => 'text',
+            'status' => 'string:12|default:pending',
+            'attempts' => 'int|default:0',
+            'last_error' => 'string:255|null',
+            'next_at' => 'datetime|null',
+            'created_at' => 'datetime|null',
+            'sent_at' => 'datetime|null',
+        ],
+        'indexes' => [['status,next_at', false], ['business_id,kind,ref', true], ['business_id,created_at', false]],
+    ],
+    // ওয়েবসাইটের চেকআউটে তথ্য দিয়ে অর্ডার না করে চলে যাওয়া গ্রাহক
+    'incomplete_orders' => [
+        'columns' => [
+            'id' => 'id',
+            'business_id' => 'fk',
+            'integration_id' => 'fk|null',
+            'session_key' => 'string:64',
+            'phone' => 'string:20|null',
+            'name' => 'string:150|null',
+            'address' => 'text|null',
+            'items' => 'text|null',
+            'total' => 'money|default:0',
+            'page_url' => 'string:255|null',
+            'status' => 'string:12|default:open',
+            'order_id' => 'fk|null',
+            'ip' => 'string:45|null',
+            'created_at' => 'datetime|null',
+            'updated_at' => 'datetime|null',
+        ],
+        'indexes' => [['business_id,session_key', true], ['business_id,status', false], ['business_id,phone', false]],
+    ],
+    // কুরিয়ার থেকে ফেরত আসা পার্সেল — হাতে পেলে তবেই স্টকে যোগ
+    'returns' => [
+        'columns' => [
+            'id' => 'id',
+            'business_id' => 'fk',
+            'order_id' => 'fk',
+            'shipment_id' => 'fk|null',
+            'status' => 'string:12|default:pending',
+            'reason' => 'string:255|null',
+            'return_charge' => 'money|default:0',
+            'restocked_qty' => 'int|default:0',
+            'damaged_qty' => 'int|default:0',
+            'note' => 'text|null',
+            'received_at' => 'datetime|null',
+            'received_by' => 'fk|null',
+            'created_at' => 'datetime|null',
+            'updated_at' => 'datetime|null',
+        ],
+        'indexes' => [['order_id', true], ['business_id,status', false]],
     ],
 ];

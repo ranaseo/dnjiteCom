@@ -7,12 +7,16 @@ $biz = business();
 $myBusinesses = Auth::businesses();
 $newCount = (int) DB::value("SELECT COUNT(*) FROM orders WHERE business_id = ? AND status = 'new'", [$biz['id']]);
 $confirmedCount = (int) DB::value("SELECT COUNT(*) FROM orders WHERE business_id = ? AND status = 'confirmed'", [$biz['id']]);
+$incompleteCount = (int) DB::value("SELECT COUNT(*) FROM incomplete_orders WHERE business_id = ? AND status = 'open'", [$biz['id']]);
+$returnCount = (int) DB::value("SELECT COUNT(*) FROM returns WHERE business_id = ? AND status = 'pending'", [$biz['id']]);
 $nav = [
     ['/', 'ড্যাশবোর্ড', 'M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10', null],
     ['/orders', 'অর্ডার', 'M4 6h16M4 12h16M4 18h10', 'orders.view', $newCount],
     ['/orders/create', 'নতুন অর্ডার', 'M12 5v14M5 12h14', 'orders.edit'],
+    ['/incomplete-orders', 'অসম্পূর্ণ অর্ডার', 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2M12 12v3M12 18h.01', 'orders.edit', $incompleteCount],
     ['/fraud', 'ফ্রড চেক', 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z', 'fraud.check'],
     ['/courier', 'কুরিয়ার বুকিং', 'M3 7h11v10H3zM14 10h4l3 3v4h-7M7 20a2 2 0 100-4 2 2 0 000 4zM17 20a2 2 0 100-4 2 2 0 000 4z', 'courier.book', $confirmedCount],
+    ['/returns', 'রিটার্ন', 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3', 'orders.view', $returnCount],
     ['/shipments', 'পার্সেল ট্র্যাকিং', 'M12 21s-7-6.2-7-11a7 7 0 1114 0c0 4.8-7 11-7 11zM12 12a2 2 0 100-4 2 2 0 000 4z', 'orders.view'],
     ['/cod', 'COD হিসাব', 'M3 7h18v10H3zM12 15a3 3 0 100-6 3 3 0 000 6z', 'cod.manage'],
     ['/products', 'পণ্য ও স্টক', 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8', 'orders.view'],

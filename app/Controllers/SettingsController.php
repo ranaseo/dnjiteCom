@@ -12,7 +12,10 @@ use App\Services\Couriers\Couriers;
 use App\Services\Couriers\PathaoDriver;
 use App\Services\Couriers\SteadfastDriver;
 use App\Services\Settings;
+use App\Services\Outbox;
 use App\Services\SmsService;
+use App\Services\Telegram;
+use App\Services\Tracking;
 
 final class SettingsController
 {
@@ -22,9 +25,15 @@ final class SettingsController
         'pathao' => ['pathao_client_id', 'pathao_client_secret', 'pathao_username', 'pathao_password', 'pathao_store_id', 'pathao_sandbox', 'pathao_webhook_secret', 'return_charge_pathao'],
         'sms' => ['sms_enabled', 'sms_url', 'sms_api_key', 'sms_sender_id', 'sms_on_confirmed', 'sms_on_booked', 'sms_tpl_confirmed', 'sms_tpl_booked'],
         'fraud' => ['fraud_safe_rate', 'fraud_risky_rate'],
+        'tracking' => [
+            'meta_pixel_id', 'meta_capi_token', 'meta_test_code', 'meta_event_confirmed', 'meta_event_delivered',
+            'tiktok_pixel_code', 'tiktok_access_token', 'tiktok_test_code', 'tiktok_event_confirmed', 'tiktok_event_delivered',
+            'ga4_measurement_id', 'ga4_api_secret', 'ga4_event_confirmed', 'ga4_event_delivered',
+        ],
+        'telegram' => ['telegram_bot_token', 'telegram_chat_id', 'telegram_on_new', 'telegram_on_cancelled', 'telegram_on_delivered', 'telegram_on_returned'],
     ];
 
-    private const CHECKBOXES = ['pathao_sandbox', 'sms_enabled', 'sms_on_confirmed', 'sms_on_booked'];
+    private const CHECKBOXES = ['pathao_sandbox', 'sms_enabled', 'sms_on_confirmed', 'sms_on_booked', 'telegram_on_new', 'telegram_on_cancelled', 'telegram_on_delivered', 'telegram_on_returned'];
 
     public function index(Request $req): string
     {
@@ -35,9 +44,20 @@ final class SettingsController
                 $values[$f] = in_array($f, Settings::SECRET_KEYS, true) ? Settings::masked($b, $f) : (string) Settings::get($b, $f, '');
             }
         }
+        // কখনো সেভ না হওয়া ঘরে ডিফল্ট দেখাই (ফাঁকা সেভ করা মানে বন্ধ — সেটা ফাঁকাই থাকবে)
+        foreach (Tracking::DEFAULT_EVENTS as $platform => $events) {
+            foreach ($events as $trigger => $default) {
+                $values["{$platform}_event_{$trigger}"] = Tracking::eventName($b, $platform, $trigger);
+            }
+        }
+        $values['telegram_on_new'] = (string) Settings::get($b, 'telegram_on_new', '1');
         $values['sms_tpl_confirmed'] = $values['sms_tpl_confirmed'] ?: SmsService::DEFAULT_TEMPLATES['confirmed'];
         $values['sms_tpl_booked'] = $values['sms_tpl_booked'] ?: SmsService::DEFAULT_TEMPLATES['booked'];
         $biz = business();
+        // পুরোনো স্টোরের (এই ফিচারের আগে যোগ করা) প্রকাশ্য কী তৈরি
+        foreach (DB::all("SELECT id FROM integrations WHERE business_id = ? AND type = 'woocommerce' AND public_key IS NULL", [$b]) as $i) {
+            DB::update('integrations', ['public_key' => random_token(15)], ['id' => $i['id']]);
+        }
         return view('settings/index', [
             'title' => 'সেটিংস',
             'tab' => $req->str('tab', 'general'),
@@ -52,7 +72,36 @@ final class SettingsController
             'pathaoStores' => (is_array($ps = $_SESSION['_pathao_stores'][$b] ?? null) && array_is_list($ps)) ? $ps : null, // দোকান-ভিত্তিক
             // Steadfast-এ বসানোর জন্য পুরো টোকেন দেখাতে হয় (সেটিংস পেজ শুধু settings.manage অনুমতিওয়ালারা দেখেন)
             'steadfastToken' => (string) Settings::get($b, 'steadfast_webhook_token', ''),
+            'trackingReady' => array_map(fn($p) => Tracking::configured($b, $p), array_combine(array_keys(Tracking::PLATFORMS), array_keys(Tracking::PLATFORMS))),
+            'outbox' => in_array($req->str('tab'), ['tracking', 'telegram'], true) ? Outbox::recent($b, 25) : [],
         ]);
+    }
+
+    /** কিছু ঘরের ফরম্যাট যাচাই — ভুল থাকলে সেভের আগেই জানানো ভালো, পরে ইভেন্ট চুপচাপ ব্যর্থ হওয়ার চেয়ে */
+    private static function validate(string $field, string $val): string
+    {
+        if ($val === '' || str_contains($val, '•')) {
+            return $val;
+        }
+        if ($field === 'meta_pixel_id') {
+            $val = preg_replace('/\D+/', '', $val) ?? '';
+            if (strlen($val) < 10) {
+                throw new \InvalidArgumentException('Meta Pixel ID শুধু সংখ্যা (সাধারণত ১৫-১৬ অঙ্ক)');
+            }
+        }
+        if ($field === 'ga4_measurement_id' && !preg_match('/^G-[A-Z0-9]{4,}$/i', $val)) {
+            throw new \InvalidArgumentException('GA4 Measurement ID দেখতে এমন: G-XXXXXXXXXX');
+        }
+        if (str_contains($field, '_event_') && !preg_match('/^[A-Za-z][A-Za-z0-9_]{0,39}$/', $val)) {
+            throw new \InvalidArgumentException('ইভেন্টের নামে শুধু ইংরেজি অক্ষর, সংখ্যা আর _ (যেমন Purchase বা DeliveredOrder)');
+        }
+        if ($field === 'telegram_chat_id' && !preg_match('/^(-?\d{5,20}|@[A-Za-z0-9_]{5,32})$/', $val)) {
+            throw new \InvalidArgumentException('Telegram chat id সংখ্যা (যেমন -1001234567890) অথবা @channelname');
+        }
+        if ($field === 'telegram_bot_token' && !preg_match('/^\d{5,15}:[A-Za-z0-9_-]{30,}$/', $val)) {
+            throw new \InvalidArgumentException('Telegram bot token দেখতে এমন: 123456789:AA…  (@BotFather থেকে)');
+        }
+        return $val;
     }
 
     public function save(Request $req, string $section): never
@@ -66,6 +115,26 @@ final class SettingsController
             DB::update('businesses', ['name' => mb_substr($name, 0, 150), 'phone' => $req->str('phone') ?: null, 'address' => $req->str('address') ?: null, 'updated_at' => now()], ['id' => $b]);
             flash('success', 'ব্যবসার তথ্য সেভ হয়েছে');
             redirect('/settings', ['tab' => 'general']);
+        }
+        if (str_starts_with($section, 'test-')) {
+            // পরীক্ষা: test-meta / test-tiktok / test-ga4 / test-telegram
+            $what = substr($section, 5);
+            if ($what === 'telegram') {
+                $r = Telegram::send($b, '✅ DNJ IT eCom থেকে পরীক্ষামূলক বার্তা — ' . e(business()['name']) . "\nTelegram সংযোগ কাজ করছে।");
+                $tab = 'telegram';
+            } elseif (isset(Tracking::PLATFORMS[$what])) {
+                $r = Tracking::test($b, $what);
+                $tab = 'tracking';
+            } else {
+                throw new \InvalidArgumentException('অজানা পরীক্ষা');
+            }
+            flash($r['ok'] ? 'success' : 'error', $r['ok'] ? 'পরীক্ষা সফল — ' . ($what === 'telegram' ? 'Telegram-এ বার্তা দেখুন' : 'প্ল্যাটফর্মের Test events পেজে ইভেন্ট দেখুন') : (string) $r['error']);
+            redirect('/settings', ['tab' => $tab]);
+        }
+        if ($section === 'outbox-retry') {
+            Outbox::retry($b, $req->int('id'));
+            flash('success', 'আবার পাঠানোর সারিতে রাখা হয়েছে');
+            redirect('/settings', ['tab' => $req->str('tab') === 'telegram' ? 'telegram' : 'tracking']);
         }
         if ($section === 'steadfast-token') {
             // Steadfast-এর অনুমোদিত অক্ষর: অক্ষর, সংখ্যা, - _ (base64url তা-ই দেয়)
@@ -87,10 +156,14 @@ final class SettingsController
                 Settings::set($b, $f, $req->str($f) === '1' ? '1' : '0');
                 continue;
             }
+            if (in_array($f, Settings::SECRET_KEYS, true) && $req->str($f . '__clear') === '1') {
+                Settings::set($b, $f, null); // "মুছে ফেলুন" টিক দিলে গোপন মান সরানো
+                continue;
+            }
             if (!array_key_exists($f, $req->post)) {
                 continue;
             }
-            $val = $req->str($f);
+            $val = self::validate($f, $req->str($f));
             // গোপন ঘরে মাস্ক করা মান (••••) থাকলে বদলাইনি ধরে নিই
             // গোপন ঘর ফাঁকা পাঠালেও আগের মান থাকে — নইলে পুরোনো/আরেক ট্যাবের ফর্ম সেভ করলে কী মুছে যায়
             if (in_array($f, Settings::SECRET_KEYS, true) && ($val === '' || str_contains($val, '•'))) {
@@ -148,7 +221,7 @@ final class SettingsController
         $secret = random_token(24);
         DB::insert('integrations', [
             'business_id' => bid(), 'type' => 'woocommerce', 'name' => mb_substr($name, 0, 120),
-            'url' => $url ?: null, 'token' => random_token(18), 'secret' => Crypto::encrypt($secret),
+            'url' => $url ?: null, 'token' => random_token(18), 'public_key' => random_token(15), 'secret' => Crypto::encrypt($secret),
             'is_active' => 1, 'created_at' => now(),
         ]);
         $_SESSION['_new_secret'] = $secret;

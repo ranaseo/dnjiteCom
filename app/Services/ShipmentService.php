@@ -125,9 +125,14 @@ final class ShipmentService
             if ($order) {
                 $orderStatus = StatusMap::orderStatus($status);
                 DB::update('orders', ['status' => $orderStatus, 'updated_at' => now()], ['id' => $order['id']]);
-                if (in_array($status, ['returned', 'cancelled'], true)) {
-                    StockService::restoreForOrder($order, $status === 'returned' ? 'return' : 'booking_cancelled');
+                // বুকিং বাতিল (পিকআপের আগে) — পণ্য দোকানেই আছে, তাই স্টক এখনই ফেরত।
+                // রিটার্ন হলে নয়: পণ্য হাতে পেয়ে "রিটার্ন" পেজ থেকে গ্রহণ করলে তবেই স্টকে যোগ হয়।
+                if ($status === 'cancelled') {
+                    StockService::restoreForOrder($order, 'booking_cancelled');
                 }
+                $oid = (int) $order['id'];
+                $from = (string) $order['status'];
+                DB::afterCommit(fn() => Events::orderStatusChanged($oid, $from, $orderStatus));
             }
         });
         return true;

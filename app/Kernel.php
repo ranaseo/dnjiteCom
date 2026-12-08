@@ -25,6 +25,14 @@ final class Kernel
 
     public static function handle(Request $req): Response
     {
+        $res = self::dispatch($req);
+        // রিডাইরেক্ট বা এরর হলেও (অর্ডার সেভ হয়ে রিডাইরেক্ট — সবচেয়ে সাধারণ) বাকি নোটিফিকেশন পাঠাই
+        self::drainOutbox($req);
+        return $res;
+    }
+
+    private static function dispatch(Request $req): Response
+    {
         try {
             $res = self::router()->dispatch($req);
             unset($_SESSION['_old']);
@@ -36,7 +44,7 @@ final class Kernel
         } catch (\InvalidArgumentException | \RuntimeException $e) {
             // ব্যবহারকারীর ভুল (ফর্মে ভুল তথ্য ইত্যাদি) — বার্তা দেখিয়ে আগের পেজে ফেরত
             if ($req->isPost() && !$req->wantsJson() && !($e instanceof \PDOException)) {
-                $_SESSION['_old'] = array_diff_key($req->post, array_flip(['password', 'password_confirmation', '_token', 'steadfast_api_key', 'steadfast_secret_key', 'pathao_client_secret', 'pathao_password', 'sms_api_key']));
+                $_SESSION['_old'] = array_diff_key($req->post, array_flip(array_merge(['password', 'password_confirmation', '_token'], \App\Services\Settings::SECRET_KEYS)));
                 flash('error', $e->getMessage());
                 $ref = (string) ($req->header('referer') ?? '');
                 $host = parse_url($ref, PHP_URL_HOST);
@@ -48,6 +56,24 @@ final class Kernel
             return self::fatal($req, $e);
         } catch (\Throwable $e) {
             return self::fatal($req, $e);
+        }
+    }
+
+    /**
+     * রিকোয়েস্টের শেষে অল্প সময়ের মধ্যে বাকি নোটিফিকেশন/ট্র্যাকিং পাঠানো (বাকি থাকলে cron পাঠাবে)।
+     * এখানকার কোনো ভুলে ব্যবহারকারীর পেজ যেন ভাঙে না।
+     */
+    private static function drainOutbox(Request $req): void
+    {
+        if (str_starts_with($req->path, '/cron') || str_starts_with($req->path, '/health') || str_starts_with($req->path, '/collect')) {
+            return;
+        }
+        try {
+            if (\App\Services\Outbox::hasDue()) {
+                \App\Services\Outbox::drain(3.0, 8);
+            }
+        } catch (\Throwable $e) {
+            error_log('[outbox] ' . $e->getMessage());
         }
     }
 

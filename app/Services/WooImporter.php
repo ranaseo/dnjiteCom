@@ -40,6 +40,7 @@ final class WooImporter
             // Woo-তে বাতিল হলে এখানেও বাতিল (যদি এখনো কুরিয়ারে না গিয়ে থাকে)
             if (in_array($wooStatus, ['cancelled', 'failed', 'refunded'], true) && in_array($existing['status'], ['new', 'confirmed', 'hold'], true)) {
                 DB::update('orders', ['status' => 'cancelled', 'updated_at' => now()], ['id' => $existing['id']]);
+                Events::orderStatusChanged((int) $existing['id'], (string) $existing['status'], 'cancelled');
                 return ['action' => 'cancelled', 'order_id' => (int) $existing['id'], 'message' => 'cancelled from Woo'];
             }
             return ['action' => 'exists', 'order_id' => (int) $existing['id'], 'message' => 'already imported'];

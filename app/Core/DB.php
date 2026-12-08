@@ -187,6 +187,9 @@ final class DB
         return self::run("DELETE FROM " . self::ident($table) . " WHERE $cond", array_values($where))->rowCount();
     }
 
+    /** @var callable[] commit হওয়ার পরে চালানোর কাজ */
+    private static array $afterCommit = [];
+
     public static function transaction(callable $fn): mixed
     {
         $pdo = self::pdo();
@@ -197,11 +200,31 @@ final class DB
         try {
             $result = $fn();
             $pdo->commit();
-            return $result;
         } catch (\Throwable $e) {
             $pdo->rollBack();
+            self::$afterCommit = [];
             throw $e;
         }
+        $jobs = self::$afterCommit;
+        self::$afterCommit = [];
+        foreach ($jobs as $job) {
+            $job();
+        }
+        return $result;
+    }
+
+    /**
+     * transaction-এর ভেতরে থাকলে commit হওয়ার পরে চালায়, না থাকলে এখনই।
+     * বাইরের কাজ (ইভেন্ট, নোটিফিকেশন) যেন rollback হওয়া পরিবর্তনের জন্য না চলে,
+     * আর সেগুলোর কোনো ভুলে মূল transaction নষ্ট না হয়।
+     */
+    public static function afterCommit(callable $fn): void
+    {
+        if (self::$pdo !== null && self::$pdo->inTransaction()) {
+            self::$afterCommit[] = $fn;
+            return;
+        }
+        $fn();
     }
 
     public static function ident(string $name): string

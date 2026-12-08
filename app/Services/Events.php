@@ -1,0 +1,61 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\DB;
+
+/**
+ * অর্ডারের জীবনের ঘটনাগুলো এক জায়গায়: নতুন অর্ডার আর অবস্থা বদল।
+ * যেখান থেকেই বদলাক (হাতে, কুরিয়ারের webhook, cron, WooCommerce), এখানে আসে —
+ * তারপর ট্র্যাকিং, Telegram, রিটার্ন আর অসম্পূর্ণ অর্ডারের কাজগুলো চলে।
+ * এখানে কোনো ভুল হলে মূল কাজ (অর্ডার সেভ) যেন ব্যর্থ না হয়, তাই প্রতিটা ধাপ আলাদা করে ধরা হয়।
+ */
+final class Events
+{
+    public static function orderCreated(int $orderId): void
+    {
+        $order = DB::one('SELECT * FROM orders WHERE id = ?', [$orderId]);
+        if (!$order) {
+            return;
+        }
+        self::safe(fn() => IncompleteService::markConverted($order));
+        self::safe(fn() => Telegram::onEvent($order, 'new'));
+        if ($order['status'] !== 'new') {
+            self::orderStatusChanged($orderId, 'new', (string) $order['status']);
+        }
+    }
+
+    public static function orderStatusChanged(int $orderId, string $from, string $to): void
+    {
+        if ($from === $to) {
+            return;
+        }
+        $order = DB::one('SELECT * FROM orders WHERE id = ?', [$orderId]);
+        if (!$order) {
+            return;
+        }
+        if (in_array($to, ['returned', 'partial'], true)) {
+            self::safe(fn() => ReturnService::open($order));
+        }
+        self::safe(fn() => Tracking::onStatus($order, $to));
+        $tg = match ($to) {
+            'cancelled' => 'cancelled',
+            'delivered', 'partial' => 'delivered',
+            'returned' => 'returned',
+            default => null,
+        };
+        if ($tg !== null) {
+            self::safe(fn() => Telegram::onEvent($order, $tg));
+        }
+    }
+
+    private static function safe(callable $fn): void
+    {
+        try {
+            $fn();
+        } catch (\Throwable $e) {
+            error_log('[events] ' . $e::class . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+        }
+    }
+}
