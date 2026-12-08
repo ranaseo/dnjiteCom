@@ -429,4 +429,34 @@ return [
         ],
         'indexes' => [['host', true], ['business_id', false]],
     ],
+    // ডলার রেট — তারিখ থেকে কার্যকর; আগের দিনের খরচ আগের রেটেই থাকে
+    'fx_rates' => [
+        'columns' => [
+            'id' => 'id',
+            'business_id' => 'fk',
+            'effective_on' => 'date',
+            'rate' => 'money',
+            'created_at' => 'datetime|null',
+        ],
+        'indexes' => [['business_id,effective_on', true]],
+    ],
+    // বিজ্ঞাপন খরচ (ডলার হলে সেদিনের রেট আর বাড়তি ফি দিয়ে টাকায় রূপান্তর করে রাখা)
+    'ad_spends' => [
+        'columns' => [
+            'id' => 'id',
+            'business_id' => 'fk',
+            'spent_on' => 'date',
+            'platform' => 'string:20',
+            'campaign' => 'string:150|null',
+            'amount' => 'money',
+            'currency' => 'string:3|default:BDT',
+            'rate' => 'money|default:1',
+            'fee_percent' => 'money|default:0',
+            'amount_bdt' => 'money',
+            'note' => 'string:255|null',
+            'created_by' => 'fk|null',
+            'created_at' => 'datetime|null',
+        ],
+        'indexes' => [['business_id,spent_on', false]],
+    ],
 ];

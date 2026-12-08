@@ -789,9 +789,48 @@ check('অন্য দোকান ইমপোর্ট চালাতে প
 HttpClient::fake(null);
 actAs($A['uid'], $A['bid']);
 
+
+section('মার্কেটিং ও হিসাব');
+actAs($A['uid'], $A['bid']);
+use App\Services\AccountingService;
+$res = http('POST', '/accounting/settings', ['rate' => '20', 'effective_on' => '2026-11-01']);
+check('অবাস্তব রেট নেয় না', $res->status === 302 && !DB::value('SELECT id FROM fx_rates WHERE business_id = ?', [$A['bid']]));
+http('POST', '/accounting/settings', ['rate' => '120', 'effective_on' => '2026-11-01', 'ad_currency' => 'USD', 'ad_fee_percent' => '10', 'sale_basis' => 'delivered']);
+http('POST', '/accounting/settings', ['rate' => '125', 'effective_on' => '2026-11-20', 'ad_currency' => 'USD', 'ad_fee_percent' => '10', 'sale_basis' => 'delivered']);
+check('রেটের ইতিহাস: তারিখ অনুযায়ী রেট', AccountingService::rateOn($A['bid'], '2026-11-10') === 120.0 && AccountingService::rateOn($A['bid'], '2026-11-25') === 125.0 && AccountingService::rateOn($A['bid'], '2026-10-01') === null);
+http('POST', '/accounting/ad-spends', ['spent_on' => '2026-11-10', 'platform' => 'facebook', 'amount' => '10', 'currency' => 'USD', 'campaign' => 'Eid']);
+http('POST', '/accounting/ad-spends', ['spent_on' => '2026-11-25', 'platform' => 'tiktok', 'amount' => '500', 'currency' => 'BDT']);
+$sp = DB::all('SELECT * FROM ad_spends WHERE business_id = ? ORDER BY id', [$A['bid']]);
+check('ডলার খরচ সেদিনের রেট + ফি দিয়ে টাকায়, টাকার খরচে রেট নেই', count($sp) === 2 && (float) $sp[0]['amount_bdt'] === 1320.0 && (float) $sp[0]['rate'] === 120.0 && (float) $sp[1]['amount_bdt'] === 550.0);
+http('POST', '/accounting/settings', ['rate' => '130', 'effective_on' => '2026-11-10', 'ad_currency' => 'USD', 'ad_fee_percent' => '10', 'sale_basis' => 'delivered']);
+check('পরে রেট বদলালে আগে লেখা খরচ বদলায় না', (float) DB::value('SELECT amount_bdt FROM ad_spends WHERE id = ?', [$sp[0]['id']]) === 1320.0);
+http('POST', '/accounting/ad-spends', ['spent_on' => '2026-10-05', 'platform' => 'facebook', 'amount' => '5', 'currency' => 'USD']);
+check('রেট না থাকলে ডলার খরচ নেয় না', (int) DB::value('SELECT COUNT(*) FROM ad_spends WHERE business_id = ?', [$A['bid']]) === 2);
+$ps = App\Services\ProfitService::summary($A['bid'], '2026-11-01', '2026-11-30');
+check('লাভ-ক্ষতিতে বিজ্ঞাপন খরচ', $ps['ad_spend'] === 1870.0 && $ps['ad_by_platform']['facebook'] === 1320.0);
+// বিক্রি গণার নিয়ম
+$bo = sampleOrder($A['bid'], '01766667777', 1000);
+DB::update('orders', ['created_at' => '2026-11-15 10:00:00', 'updated_at' => '2026-11-15 10:00:00'], ['id' => $bo]);
+$bo2 = sampleOrder($A['bid'], '01766667778', 500);
+DB::update('orders', ['created_at' => '2026-11-16 10:00:00', 'status' => 'confirmed', 'confirmed_at' => '2026-11-16 11:00:00'], ['id' => $bo2]);
+$before = App\Services\ProfitService::summary($A['bid'], '2026-11-01', '2026-11-30');
+Settings::set($A['bid'], 'acc_sale_basis', 'placed');
+$placed = App\Services\ProfitService::summary($A['bid'], '2026-11-01', '2026-11-30');
+Settings::set($A['bid'], 'acc_sale_basis', 'confirmed');
+$conf = App\Services\ProfitService::summary($A['bid'], '2026-11-01', '2026-11-30');
+$t1 = (float) DB::value('SELECT total FROM orders WHERE id = ?', [$bo]);
+$t2 = (float) DB::value('SELECT total FROM orders WHERE id = ?', [$bo2]);
+check('বিক্রি গণার নিয়ম: অর্ডারেই / কনফার্ম+ / ডেলিভারি', $placed['sales'] >= $before['sales'] + $t1 + $t2 - 0.01 && abs($conf['sales'] - ($before['sales'] + $t2)) < 0.01 && $placed['basis'] === 'placed' && $conf['roas'] !== null);
+Settings::set($A['bid'], 'acc_sale_basis', 'delivered');
+check('হিসাবের পেজ', http('GET', '/accounting')->status === 200 && str_contains(http('GET', '/accounting?tab=ads&month=2026-11')->body, 'Eid') && str_contains(http('GET', '/reports/profit?month=2026-11')->body, 'ROAS'));
+actAs($B['uid'], $B['bid']);
+http('POST', '/accounting/ad-spends/' . $sp[0]['id'] . '/delete');
+check('অন্য দোকান খরচ মুছতে পারে না', (bool) DB::value('SELECT id FROM ad_spends WHERE id = ?', [$sp[0]['id']]));
+actAs($A['uid'], $A['bid']);
+
 section('সব পেজ চলে (HTTP ২০০)');
 actAs($A['uid'], $A['bid']);
-$pages = ['/', '/orders', '/orders/create', "/orders/$oid", '/fraud?phone=01755555555', '/customers', '/products', '/products/create', "/products/$pid/edit", '/courier', '/shipments', "/labels?orders=$oid", '/cod', '/cod/import', '/cod/1', '/expenses', '/reports/profit', '/activity', '/settings', '/settings?tab=couriers', '/settings?tab=sms', '/settings?tab=integrations', '/settings?tab=tracking', '/settings?tab=telegram', '/settings?tab=gsheet', '/incomplete-orders', '/returns', '/users', '/profile'];
+$pages = ['/', '/orders', '/orders/create', "/orders/$oid", '/fraud?phone=01755555555', '/customers', '/products', '/products/create', "/products/$pid/edit", '/courier', '/shipments', "/labels?orders=$oid", '/cod', '/cod/import', '/cod/1', '/expenses', '/reports/profit', '/accounting', '/accounting?tab=ads', '/activity', '/settings', '/settings?tab=couriers', '/settings?tab=sms', '/settings?tab=integrations', '/settings?tab=tracking', '/settings?tab=telegram', '/settings?tab=gsheet', '/incomplete-orders', '/returns', '/users', '/profile'];
 $bad = [];
 foreach ($pages as $pg) {
     $r = http('GET', $pg);

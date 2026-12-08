@@ -1,6 +1,7 @@
 <?php
 /** @var App\Core\Router $r */
 
+use App\Controllers\AccountingController;
 use App\Controllers\AuthController;
 use App\Controllers\CodController;
 use App\Controllers\CollectController;
@@ -96,6 +97,11 @@ $r->group(['auth', 'csrf'], function ($r) {
     $r->get('/expenses', [ExpenseController::class, 'index'], ['perm:expenses.manage']);
     $r->post('/expenses', [ExpenseController::class, 'store'], ['perm:expenses.manage']);
     $r->post('/expenses/{id}/delete', [ExpenseController::class, 'destroy'], ['perm:expenses.manage']);
+    $r->get('/accounting', [AccountingController::class, 'index'], ['perm:reports.profit']);
+    $r->post('/accounting/settings', [AccountingController::class, 'saveSettings'], ['perm:settings.manage']);
+    $r->post('/accounting/rates/{id}/delete', [AccountingController::class, 'deleteRate'], ['perm:settings.manage']);
+    $r->post('/accounting/ad-spends', [AccountingController::class, 'addSpend'], ['perm:expenses.manage']);
+    $r->post('/accounting/ad-spends/{id}/delete', [AccountingController::class, 'deleteSpend'], ['perm:expenses.manage']);
     $r->get('/reports/profit', [ReportController::class, 'profit'], ['perm:reports.profit']);
     $r->get('/activity', [ReportController::class, 'activity'], ['perm:settings.manage']);
 

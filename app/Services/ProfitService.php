@@ -39,6 +39,7 @@ final class ProfitService
         $sales = $cogs = $courier = $returns = 0.0;
         $delivered = $partial = $returned = 0;
         $soldOrderIds = [];
+        $basis = AccountingService::saleBasis($businessId);
         foreach ($rows as $r) {
             $courier += (float) $r['charge'];
             if ($r['status'] === 'returned') {
@@ -48,12 +49,33 @@ final class ProfitService
             }
             if ($r['status'] === 'partial') {
                 $partial++;
-                $sales += (float) ($r['cod_collected'] ?? 0) + (float) $r['advance_paid'];
+                if ($basis === 'delivered') {
+                    $sales += (float) ($r['cod_collected'] ?? 0) + (float) $r['advance_paid'];
+                }
             } else {
                 $delivered++;
-                $sales += (float) $r['total'];
+                if ($basis === 'delivered') {
+                    $sales += (float) $r['total'];
+                }
             }
-            $soldOrderIds[] = (int) $r['order_id'];
+            if ($basis === 'delivered') {
+                $soldOrderIds[] = (int) $r['order_id'];
+            }
+        }
+        if ($basis !== 'delivered') {
+            // কনফার্ম/অর্ডারের দিন ধরে বিক্রি; রিটার্ন আর বাতিল বিক্রি নয়
+            [$dateCol, $statusSql] = $basis === 'confirmed'
+                ? ['COALESCE(o.confirmed_at, o.created_at)', "o.status IN ('confirmed','booked','in_transit','delivered','partial')"]
+                : ['o.created_at', "o.status NOT IN ('cancelled','returned')"];
+            foreach (DB::all(
+                "SELECT o.id, o.status, o.total, o.advance_paid,
+                    (SELECT s2.cod_collected FROM shipments s2 WHERE s2.order_id = o.id AND s2.status = 'partial' ORDER BY s2.id DESC LIMIT 1) AS cod_collected
+                 FROM orders o WHERE o.business_id = ? AND $statusSql AND $dateCol BETWEEN ? AND ?",
+                [$businessId, $fromTs, $toTs]
+            ) as $o) {
+                $sales += $o['status'] === 'partial' && $o['cod_collected'] !== null ? (float) $o['cod_collected'] + (float) $o['advance_paid'] : (float) $o['total'];
+                $soldOrderIds[] = (int) $o['id'];
+            }
         }
         if ($soldOrderIds) {
             foreach (array_chunk($soldOrderIds, 500) as $chunk) {
@@ -67,6 +89,9 @@ final class ProfitService
         $expenses = array_sum($byCat);
         $finished = $delivered + $partial + $returned;
         $gross = $sales - $cogs;
+        $ads = AccountingService::adSpend($businessId, $from, $to);
+        $adsAll = $ads['total'] + (float) ($byCat['ads'] ?? 0);
+        $placed = (int) DB::value("SELECT COUNT(*) FROM orders WHERE business_id = ? AND status <> 'cancelled' AND created_at BETWEEN ? AND ?", [$businessId, $fromTs, $toTs]);
         return [
             'sales' => round($sales, 2),
             'cogs' => round($cogs, 2),
@@ -75,7 +100,15 @@ final class ProfitService
             'returns' => round($returns, 2),
             'expenses' => round($expenses, 2),
             'expense_by_category' => $byCat,
-            'net' => round($gross - $courier - $returns - $expenses, 2),
+            'ad_spend' => $ads['total'],
+            'ad_by_platform' => $ads['by_platform'],
+            'ads_total' => round($adsAll, 2),
+            'roas' => $adsAll > 0 ? round($sales / $adsAll, 2) : null,
+            'orders' => $placed,
+            'cpa' => $adsAll > 0 && $placed > 0 ? round($adsAll / $placed, 2) : null,
+            'sold' => count($soldOrderIds),
+            'basis' => $basis,
+            'net' => round($gross - $courier - $returns - $expenses - $ads['total'], 2),
             'delivered' => $delivered,
             'partial' => $partial,
             'returned' => $returned,

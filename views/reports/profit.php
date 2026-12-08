@@ -8,6 +8,7 @@ $steps = [
     ['ক্রয়মূল্য', -$s['cogs'], 'step'],
     ['কুরিয়ার চার্জ', -$s['courier'], 'step'],
     ['রিটার্ন চার্জ', -$s['returns'], 'step'],
+    ['বিজ্ঞাপন', -$s['ad_spend'], 'step'],
     ['অন্যান্য খরচ', -$s['expenses'], 'step'],
     ['আসল লাভ', $s['net'], 'total'],
 ];
@@ -17,17 +18,18 @@ foreach ($steps as [$_l, $_v, $_k]) { $acc = $_k === 'total' ? $_v : $acc + $_v;
 $peak = max(1.0, ...$levels);
 $lowest = min(0.0, ...$levels);
 $W = 760; $top = 24; $plotH = 200; $scale = $plotH / ($peak - $lowest); $base = $top + $peak * $scale; $H = (int) ceil($top + $plotH + 34);
-$bw = 92; $gap = ($W - 40 - count($steps) * $bw) / (count($steps) - 1);
+$bw = 84; $gap = ($W - 40 - count($steps) * $bw) / (count($steps) - 1);
 ?>
 <div class="flex flex-wrap items-center justify-between gap-3">
   <h1 class="text-xl font-semibold text-slate-900">লাভ-ক্ষতি</h1>
   <form class="flex gap-2"><input type="month" name="month" class="input" value="<?= e($month) ?>"><button class="btn">দেখুন</button></form>
 </div>
 
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-  <div class="stat"><div class="k">বিক্রি (ডেলিভারড)</div><div class="v"><?= money($s['sales']) ?></div><div class="text-xs text-slate-500 mt-1"><?= bn($s['delivered']) ?> ডেলিভারড + <?= bn($s['partial']) ?> আংশিক</div></div>
+<div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+  <div class="stat"><div class="k">বিক্রি (<?= e(['delivered' => 'ডেলিভারড', 'confirmed' => 'কনফার্ম+', 'placed' => 'অর্ডার'][$s['basis']]) ?>)</div><div class="v"><?= money($s['sales']) ?></div><div class="text-xs text-slate-500 mt-1"><?= $s['basis'] === 'delivered' ? bn($s['delivered']) . ' ডেলিভারড + ' . bn($s['partial']) . ' আংশিক' : bn($s['sold']) . 'টা অর্ডার' ?> · <a class="text-emerald-700" href="<?= e(url('accounting')) ?>">নিয়ম</a></div></div>
   <div class="stat"><div class="k">গ্রস লাভ</div><div class="v"><?= money($s['gross']) ?></div><div class="text-xs text-slate-500 mt-1">বিক্রি − ক্রয়মূল্য</div></div>
   <div class="stat"><div class="k">আসল লাভ</div><div class="v <?= $s['net'] < 0 ? 'text-rose-700' : 'text-emerald-700' ?>"><?= money($s['net']) ?></div><div class="text-xs text-slate-500 mt-1">সব খরচ বাদে</div></div>
+  <div class="stat"><div class="k">বিজ্ঞাপন খরচ</div><div class="v"><?= money($s['ads_total']) ?></div><div class="text-xs text-slate-500 mt-1">ROAS <?= $s['roas'] === null ? '—' : bn($s['roas']) . 'x' ?> · প্রতি অর্ডারে <?= $s['cpa'] === null ? '—' : money($s['cpa']) ?></div></div>
   <div class="stat"><div class="k">রিটার্ন</div><div class="v"><?= bn($s['returned']) ?>টা <span class="text-base font-normal text-slate-500">(<?= $s['return_rate'] === null ? '—' : bn($s['return_rate']) . '%' ?>)</span></div></div>
 </div>
 
