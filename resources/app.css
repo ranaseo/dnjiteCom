@@ -10,6 +10,7 @@
 @source "../views";
 @source "../app";
 @source "../public/assets/app.js";
+@source "../public/assets/store.js";
 
 @theme {
   --font-sans: "Hind Siliguri", "Noto Sans Bengali", ui-sans-serif, system-ui, sans-serif;

@@ -21,7 +21,8 @@
     {
       "src": "/assets/(.*)",
       "headers": {
-        "cache-control": "public, max-age=604800"
+        "cache-control": "public, max-age=604800",
+        "access-control-allow-origin": "*"
       },
       "continue": true
     },

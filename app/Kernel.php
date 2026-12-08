@@ -23,9 +23,11 @@ final class Kernel
         return self::$router;
     }
 
-    public static function handle(Request $req): Response
+    /** @param array|false|null $store স্টোরের context (null = এখানে খুঁজে দেখি, false = প্যানেল) */
+    public static function handle(Request $req, array|false|null $store = null): Response
     {
-        $res = self::dispatch($req);
+        $store ??= \App\Services\Storefront::detect($req) ?? false;
+        $res = $store ? \App\Services\Storefront::handle($req, $store) : self::dispatch($req);
         // রিডাইরেক্ট বা এরর হলেও (অর্ডার সেভ হয়ে রিডাইরেক্ট — সবচেয়ে সাধারণ) বাকি নোটিফিকেশন পাঠাই
         self::drainOutbox($req);
         return $res;

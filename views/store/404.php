@@ -1,0 +1,1 @@
+<div class="text-center py-16"><div class="text-5xl font-bold text-brand">৪০৪</div><p class="mt-3 text-slate-600">পেজটা পাওয়া যায়নি।</p><a href="<?= e($link('/')) ?>" class="btn btn-brand mt-6">হোমে ফিরুন</a></div>

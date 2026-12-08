@@ -1,0 +1,2 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title><?= e($b['name']) ?></title><link rel="stylesheet" href="<?= e(asset('app.css')) ?>"></head>
+<body class="min-h-screen grid place-items-center bg-slate-50 p-6"><div class="card card-b max-w-md text-center"><h1 class="text-xl font-semibold"><?= e($b['name']) ?></h1><p class="text-slate-600 mt-2 text-sm">স্টোর শিগগিরই খুলছে।</p></div></body></html>

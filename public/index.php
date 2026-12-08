@@ -38,6 +38,17 @@ if ($missing) {
 if (env('AUTO_MIGRATE', getenv('VERCEL') ? 'true' : 'false') === 'true') {
     App\Core\Migrator::auto();
 }
+// অনলাইন স্টোর (shop.dnjit.com/<slug>, /s/<slug>, নিজের ডোমেইন) — সেশন/লগইন ছাড়াই
+$req = Request::capture();
+$store = App\Services\Storefront::detect($req) ?? false;
+if ($store) {
+    $response = App\Kernel::handle($req, $store);
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    $response->send();
+    return;
+}
+
 if (env('SESSION_DRIVER', getenv('VERCEL') ? 'database' : 'file') === 'database') {
     session_set_save_handler(new App\Core\DbSessionHandler(), true);
 }
@@ -51,8 +62,7 @@ session_set_cookie_params([
 ]);
 session_start();
 
-$req = Request::capture();
-$response = App\Kernel::handle($req);
+$response = App\Kernel::handle($req, false);
 
 header('X-Frame-Options: SAMEORIGIN');
 header('X-Content-Type-Options: nosniff');

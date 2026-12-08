@@ -544,6 +544,144 @@ check('অর্ডার বানান → ফর্মে তথ্য', $re
 $co = sampleOrder($A['bid'], '01888888888');
 check('একই নম্বরে অর্ডার হলে নিজে থেকে "অর্ডার হয়েছে"', DB::value('SELECT status FROM incomplete_orders WHERE id = ?', [$ic['id']]) === 'converted' && (int) DB::value('SELECT order_id FROM incomplete_orders WHERE id = ?', [$ic['id']]) === $co);
 
+
+section('অনলাইন স্টোর');
+actAs($A['uid'], $A['bid']);
+App\Core\Env::set('STORE_HOST', 'shop.dnjit.com');
+$res = http('POST', '/store/settings/general', ['store_slug' => 'ab', 'store_enabled' => '1']);
+check('ভুল লিংক নেয় না', $res->status === 302 && !DB::value('SELECT store_slug FROM businesses WHERE id = ?', [$A['bid']]));
+$res = http('POST', '/store/settings/general', ['store_slug' => 'alif-shop', 'store_enabled' => '1']);
+$bA = DB::one('SELECT * FROM businesses WHERE id = ?', [$A['bid']]);
+check('স্টোরের লিংক ও চালু', $res->status === 302 && $bA['store_slug'] === 'alif-shop' && (int) $bA['store_enabled'] === 1);
+actAs($B['uid'], $B['bid']);
+http('POST', '/store/settings/general', ['store_slug' => 'alif-shop', 'store_enabled' => '1']);
+check('অন্য দোকান একই লিংক নিতে পারে না', DB::value('SELECT store_slug FROM businesses WHERE id = ?', [$B['bid']]) === null);
+$bProd = DB::insert('products', ['business_id' => $B['bid'], 'name' => 'B-র পণ্য', 'sale_price' => 10, 'stock' => 5, 'is_active' => 1, 'is_published' => 1, 'created_at' => now(), 'updated_at' => now()]);
+actAs($A['uid'], $A['bid']);
+http('POST', '/store/categories', ['name' => 'শাড়ি']);
+$catId = (int) DB::value('SELECT id FROM categories WHERE business_id = ? AND name = ?', [$A['bid'], 'শাড়ি']);
+check('ক্যাটাগরি (বাংলা লিংক)', $catId > 0 && DB::value('SELECT slug FROM categories WHERE id = ?', [$catId]) === 'শাড়ি');
+http('POST', '/products', ['name' => 'Jamdani Saree Red', 'sku' => 'JS-RED', 'sale_price' => '2500', 'cost_price' => '1500', 'opening_stock' => '10', 'is_active' => '1',
+    'category_id' => (string) $catId, 'compare_price' => '3000', 'images' => "https://img.test/a.jpg\njavascript:alert(1)\nhttps://img.test/b.jpg", 'description' => "খাঁটি জামদানি\n<script>x</script>", 'is_published' => '1', 'is_featured' => '1']);
+$sp = DB::one('SELECT * FROM products WHERE business_id = ? AND sku = ?', [$A['bid'], 'JS-RED']);
+check('পণ্যে স্টোরের ঘর', $sp && $sp['slug'] === 'jamdani-saree-red' && json_decode((string) $sp['images'], true) === ['https://img.test/a.jpg', 'https://img.test/b.jpg'] && (int) $sp['category_id'] === $catId && (int) $sp['is_featured'] === 1);
+$hidden = DB::insert('products', ['business_id' => $A['bid'], 'name' => 'Hidden Item', 'sale_price' => 99, 'stock' => 5, 'is_active' => 1, 'is_published' => 0, 'created_at' => now(), 'updated_at' => now()]);
+
+$shop = ['Host' => 'shop.dnjit.com', 'X-Forwarded-Proto' => 'https'];
+$res = http('GET', '/alif-shop', [], $shop);
+check('হোমপেজ (shop.dnjit.com/<লিংক>)', $res->status === 200 && str_contains($res->body, 'Jamdani Saree Red') && !str_contains($res->body, 'Hidden Item') && str_contains($res->body, 'https://shop.dnjit.com/alif-shop/p/jamdani-saree-red'));
+check('স্টোরে সেশন কুকি/প্যানেল নেই', !str_contains($res->body, 'csrf-token') && !str_contains($res->body, 'ড্যাশবোর্ড'));
+$res = http('GET', '/alif-shop/p/jamdani-saree-red', [], $shop);
+check('পণ্যের পেজ + Product schema + XSS নিরাপদ', $res->status === 200 && str_contains($res->body, '"@type":"Product"') && str_contains($res->body, '&lt;script&gt;x') && !str_contains($res->body, '<script>x</script>') && str_contains($res->body, '১৭% ছাড়'));
+check('অপ্রকাশিত পণ্য ৪০৪', http('GET', '/alif-shop/p/' . $hidden, [], $shop)->status === 404);
+check('ক্যাটাগরি পেজ', str_contains(http('GET', '/alif-shop/c/' . rawurlencode('শাড়ি'), [], $shop)->body, 'Jamdani Saree Red'));
+check('খোঁজা', str_contains(http('GET', '/alif-shop/search?q=jamdani', [], $shop)->body, 'Jamdani Saree Red'));
+$j = json_decode(http('GET', '/alif-shop/api/products?ids=' . $sp['id'] . ',' . $hidden . ',' . $bProd, [], $shop)->body, true);
+check('কার্টের API: শুধু নিজের প্রকাশিত পণ্য, দাম সার্ভারের', count($j['products']) === 1 && $j['products'][0]['price'] == 2500.0);
+$res = http('GET', '/s/alif-shop', []);
+check('প্রিভিউ (app.dnjit.com/s/<লিংক>) noindex', $res->status === 200 && str_contains($res->body, 'noindex') && str_contains($res->body, 'http://test.local/s/alif-shop/cart'));
+check('সাইটম্যাপ', str_contains(http('GET', '/alif-shop/sitemap.xml', [], $shop)->body, '/alif-shop/p/jamdani-saree-red'));
+check('অচেনা স্টোর ৪০৪, মূল host-এ পরিচিতি', http('GET', '/no-such-store', [], $shop)->status === 404 && http('GET', '/', [], $shop)->status === 200);
+
+// চেকআউট
+$form = http('GET', '/alif-shop/checkout', [], $shop)->body;
+preg_match('/name="t" value="(\d+)"/', $form, $mt);
+preg_match('/name="sig" value="([a-f0-9]+)"/', $form, $ms);
+$pk = App\Services\StoreService::publicKey($A['bid']);
+check('চেকআউট ফর্ম: সই ও অসম্পূর্ণ-অর্ডারের লিংক', !empty($mt[1]) && !empty($ms[1]) && str_contains($form, '/collect/' . $pk));
+$co = ['t' => $mt[1], 'sig' => $ms[1], 'name' => 'করিম', 'phone' => '০১৯১১২২৩৩৪৪', 'address' => 'বাসা ৫, রোড ২, ধানমন্ডি, ঢাকা', 'area' => 'inside', 'note' => 'বিকেলে',
+    'items' => [$sp['id'] => '2', $hidden => '1', $bProd => '3'], 'price' => '1', '_token' => ''];
+$stockBefore = (int) DB::value('SELECT stock FROM products WHERE id = ?', [$sp['id']]);
+$res = http('POST', '/alif-shop/checkout', ['website' => 'spam'] + $co, $shop + ['X-Forwarded-For' => '198.51.100.7']);
+check('হানিপট — অর্ডার হয় না', $res->status === 419 && !DB::value("SELECT id FROM orders WHERE recipient_phone = '01911223344'"));
+$res = http('POST', '/alif-shop/checkout', ['sig' => 'bad'] + $co, $shop);
+check('ভুল সই — অর্ডার হয় না', $res->status === 419);
+$res = http('POST', '/alif-shop/checkout', $co, $shop + ['Origin' => 'https://evil.test']);
+check('অন্য সাইট থেকে পোস্ট — অর্ডার হয় না', $res->status === 419 && !DB::value("SELECT id FROM orders WHERE recipient_phone = '01911223344'"));
+$res = http('POST', '/alif-shop/checkout', ['phone' => '123'] + $co, $shop);
+check('ভুল ফোন — ফর্ম আবার, তথ্য থাকে', $res->status === 422 && str_contains($res->body, 'করিম'));
+$res = http('POST', '/alif-shop/checkout', $co, $shop + ['Origin' => 'https://shop.dnjit.com', 'X-Forwarded-For' => '198.51.100.7']);
+$so = DB::one("SELECT * FROM orders WHERE recipient_phone = '01911223344'");
+check('অর্ডার হলো → ৩০৩ অর্ডারের পেজে', $res->status === 303 && $so && str_starts_with($res->headers['Location'] ?? '', 'https://shop.dnjit.com/alif-shop/order/' . $so['public_token']));
+check('দাম সার্ভারের, অন্য দোকানের/লুকানো পণ্য বাদ', $so && (float) $so['subtotal'] === 5000.0 && (float) $so['delivery_charge'] === 70.0 && (float) $so['total'] === 5070.0 && $so['source'] === 'website' && (int) DB::value('SELECT COUNT(*) FROM order_items WHERE order_id = ?', [$so['id']]) === 1);
+check('স্টক কুরিয়ার বুকিংয়ে কমবে (প্যানেলের নিয়মে), অর্ডারে নয়', (int) DB::value('SELECT stock FROM products WHERE id = ?', [$sp['id']]) === $stockBefore && (int) $so['stock_deducted'] === 0);
+$res = http('GET', '/alif-shop/order/' . $so['public_token'], [], $shop);
+check('অর্ডারের পেজ', $res->status === 200 && str_contains($res->body, $so['invoice']) && str_contains($res->body, 'window.__purchase'));
+$res = http('GET', '/alif-shop/track?phone=01911223344&invoice=' . strtolower($so['invoice']), [], $shop);
+check('ট্র্যাক: ফোন + ইনভয়েস', $res->status === 302 && str_contains($res->headers['Location'] ?? '', '/order/' . $so['public_token']));
+check('ট্র্যাক: ভুল নম্বরে কিছু দেখায় না', http('GET', '/alif-shop/track?phone=01700000000&invoice=' . $so['invoice'], [], $shop)->status === 200);
+$cart = ['session' => 'storesess001', 'phone' => '01922334455', 'name' => 'Lima', 'items' => [], 'total' => 0];
+$res = http('POST', '/collect/' . $pk, [], ['Content-Type' => 'text/plain'], json_encode($cart));
+check('স্টোরের চেকআউট থেকে অসম্পূর্ণ অর্ডার', (int) DB::value('SELECT business_id FROM incomplete_orders WHERE session_key = ?', ['storesess001']) === $A['bid']);
+Settings::set($A['bid'], 'store_free_delivery_over', '4000');
+Settings::set($A['bid'], 'store_block_out_of_stock', '1');
+$form = http('GET', '/alif-shop/checkout', [], $shop)->body;
+preg_match('/name="t" value="(\d+)"/', $form, $mt); preg_match('/name="sig" value="([a-f0-9]+)"/', $form, $ms);
+$res = http('POST', '/alif-shop/checkout', ['t' => $mt[1], 'sig' => $ms[1], 'phone' => '01933334444', 'items' => [$sp['id'] => '50']] + $co, $shop);
+check('স্টক শেষ হলে অর্ডার নেয় না (সেটিং চালু থাকলে)', $res->status === 422 && str_contains($res->body, 'স্টকে'));
+$res = http('POST', '/alif-shop/checkout', ['t' => $mt[1], 'sig' => $ms[1], 'phone' => '01933334444', 'area' => 'outside', 'items' => [$sp['id'] => '2']] + $co, $shop);
+check('ফ্রি ডেলিভারির সীমা', (float) DB::value("SELECT delivery_charge FROM orders WHERE recipient_phone = '01933334444'") === 0.0);
+Settings::set($A['bid'], 'store_block_out_of_stock', '0');
+
+// নিজের ডোমেইন
+DB::insert('domains', ['business_id' => $A['bid'], 'host' => 'www.alif.test', 'status' => 'active', 'created_at' => now()]);
+DB::insert('domains', ['business_id' => $B['bid'], 'host' => 'pending.test', 'status' => 'pending', 'created_at' => now()]);
+$res = http('GET', '/', [], ['Host' => 'www.alif.test', 'X-Forwarded-Proto' => 'https']);
+check('নিজের ডোমেইনে স্টোর', $res->status === 200 && str_contains($res->body, 'https://www.alif.test/p/jamdani-saree-red'));
+check('www ছাড়া মূল ডোমেইনেও', http('GET', '/p/jamdani-saree-red', [], ['Host' => 'alif.test'])->status === 200);
+check('DNS-এর অপেক্ষায় থাকা ডোমেইন স্টোর দেখায় না', App\Services\Storefront::detect(new Request('GET', '/', [], [], ['host' => 'pending.test'])) === null && App\Services\Storefront::detect(new Request('GET', '/', [], [], ['host' => 'test.local'])) === null);
+check('স্টোরের মূল ঠিকানা নিজের ডোমেইন', App\Services\StoreService::baseUrl($bA) === 'https://www.alif.test');
+$res = http('POST', '/store/domains', ['host' => 'https://www.Alif-Two.test/shop']);
+check('ডোমেইন যোগ (API ছাড়া — অ্যাডমিনের অপেক্ষায়)', DB::value('SELECT status FROM domains WHERE host = ?', ['www.alif-two.test']) === 'manual');
+http('POST', '/store/domains', ['host' => 'shop.dnjit.com']);
+check('dnjit.com-এর ঠিকানা নেওয়া যায় না', !DB::value('SELECT id FROM domains WHERE host = ?', ['shop.dnjit.com']));
+HttpClient::fake(fn($m, $url) => str_contains($url, '/config') ? ['status' => 200, 'body' => '', 'json' => ['misconfigured' => false], 'error' => null] : ['status' => 200, 'body' => '', 'json' => ['name' => 'x'], 'error' => null]);
+App\Core\Env::set('VERCEL_API_TOKEN', 'test-token'); App\Core\Env::set('VERCEL_PROJECT_ID', 'prj_test');
+http('POST', '/store/domains', ['host' => 'www.alif-three.test']);
+check('Vercel API থাকলে যোগ + যাচাই → চালু', DB::value('SELECT status FROM domains WHERE host = ?', ['www.alif-three.test']) === 'active' && str_contains(HttpClient::$sent[0]['url'], '/v10/projects/prj_test/domains'));
+App\Core\Env::set('VERCEL_API_TOKEN', ''); HttpClient::fake(null);
+
+// ছবি আপলোড (Vercel Blob নকল)
+$tmp = tempnam(sys_get_temp_dir(), 'img');
+file_put_contents($tmp, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+App\Core\Env::set('BLOB_READ_WRITE_TOKEN', 'vercel_blob_rw_STOREID_secret');
+HttpClient::fake(fn($m, $url, $h) => ['status' => 200, 'body' => '', 'json' => ['url' => 'https://x.public.blob.vercel-storage.com/b1/logo/logo-abc.png'], 'error' => null]);
+$u = App\Services\Storage::uploadImage(['name' => 'Logo.png', 'tmp_name' => $tmp, 'error' => 0, 'size' => filesize($tmp)], $A['bid'], 'logo');
+$sent = HttpClient::$sent[0] ?? [];
+check('ছবি Vercel Blob-এ', str_starts_with($u, 'https://') && ($sent['headers']['x-vercel-blob-store-id'] ?? '') === 'STOREID' && str_contains($sent['url'], 'pathname=b' . $A['bid'] . '%2Flogo%2Flogo.png'));
+file_put_contents($tmp, '<?php echo 1;');
+$err = '';
+try { App\Services\Storage::uploadImage(['name' => 'x.png', 'tmp_name' => $tmp, 'error' => 0], $A['bid']); } catch (InvalidArgumentException $e) { $err = $e->getMessage(); }
+check('ছবি ছাড়া অন্য ফাইল নেয় না', $err !== '');
+App\Core\Env::set('BLOB_READ_WRITE_TOKEN', ''); HttpClient::fake(null); @unlink($tmp);
+
+// প্যানেল
+http('POST', '/store/pages/starter');
+check('সাধারণ পেজ একবারে', (int) DB::value('SELECT COUNT(*) FROM store_pages WHERE business_id = ?', [$A['bid']]) === 4 && str_contains(http('GET', '/alif-shop/page/return-policy', [], $shop)->body, 'রিটার্ন'));
+http('POST', '/store/settings/look', ['store_color' => '#ff0000', 'store_logo' => 'javascript:alert(1)']);
+check('থিম সেটিংস যাচাই হয়', Settings::get($A['bid'], 'store_color', '') !== '#ff0000' || Settings::get($A['bid'], 'store_logo', '') === '');
+http('POST', '/store/settings/look', ['store_color' => '#B91C1C', 'store_tagline' => 'নতুন ট্যাগলাইন', 'store_announcement' => 'ঈদ অফার']);
+$res = http('GET', '/alif-shop', [], $shop);
+check('রঙ/ঘোষণা স্টোরে দেখায়', str_contains($res->body, '--brand:#b91c1c') && str_contains($res->body, 'ঈদ অফার'));
+http('POST', '/store/settings/banners', ['banner_image' => ['https://img.test/banner.jpg', '', 'javascript:x'], 'banner_link' => ['/alif-shop/c/x', '', ''], 'banner_title' => ['Eid', '', '']]);
+check('ব্যানার', count(App\Services\StoreService::banners($A['bid'])) === 1 && str_contains(http('GET', '/alif-shop', [], $shop)->body, 'banner.jpg'));
+http('POST', '/store/settings/general', ['store_slug' => 'alif-shop']);
+check('স্টোর বন্ধ → ৫০৩', http('GET', '/alif-shop', [], $shop)->status === 503);
+http('POST', '/store/settings/general', ['store_slug' => 'alif-shop', 'store_enabled' => '1']);
+$bad = [];
+foreach (['/store', '/store?tab=look', '/store?tab=delivery', '/store?tab=contact', '/store?tab=seo', '/store/categories', '/store/categories?edit=' . $catId, '/store/pages', '/store/pages?new=1', '/store/domains', '/products/' . $sp['id'] . '/edit'] as $pg) {
+    $r = http('GET', $pg);
+    if ($r->status !== 200) { $bad[] = "$pg ({$r->status})"; }
+}
+check('স্টোর অ্যাডমিনের পেজগুলো', !$bad, implode(', ', $bad));
+foreach (['/alif-shop/cart', '/alif-shop/track', '/alif-shop/robots.txt', '/alif-shop/nope'] as $pg) {
+    $r = http('GET', $pg, [], $shop);
+    if ($r->status !== ($pg === '/alif-shop/nope' ? 404 : 200)) { $bad[] = "$pg ({$r->status})"; }
+}
+check('স্টোরের বাকি পেজ', !$bad, implode(', ', $bad));
+actAs($B['uid'], $B['bid']);
+check('অন্য দোকান A-র ক্যাটাগরি মুছতে পারে না', http('POST', '/store/categories/' . $catId . '/delete')->status === 404 && DB::value('SELECT id FROM categories WHERE id = ?', [$catId]));
+
 section('সব পেজ চলে (HTTP ২০০)');
 actAs($A['uid'], $A['bid']);
 $pages = ['/', '/orders', '/orders/create', "/orders/$oid", '/fraud?phone=01755555555', '/customers', '/products', '/products/create', "/products/$pid/edit", '/courier', '/shipments', "/labels?orders=$oid", '/cod', '/cod/import', '/cod/1', '/expenses', '/reports/profit', '/activity', '/settings', '/settings?tab=couriers', '/settings?tab=sms', '/settings?tab=integrations', '/settings?tab=tracking', '/settings?tab=telegram', '/incomplete-orders', '/returns', '/users', '/profile'];

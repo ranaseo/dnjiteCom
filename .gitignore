@@ -6,3 +6,4 @@ storage/cache/*
 !storage/logs/.gitkeep
 !storage/cache/.gitkeep
 !storage/.htaccess
+public/uploads/

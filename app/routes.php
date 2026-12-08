@@ -15,6 +15,7 @@ use App\Controllers\ProductController;
 use App\Controllers\ReportController;
 use App\Controllers\ReturnController;
 use App\Controllers\SettingsController;
+use App\Controllers\StoreAdminController;
 use App\Controllers\UserController;
 use App\Controllers\WebhookController;
 use App\Core\Response;
@@ -97,6 +98,24 @@ $r->group(['auth', 'csrf'], function ($r) {
     $r->post('/expenses/{id}/delete', [ExpenseController::class, 'destroy'], ['perm:expenses.manage']);
     $r->get('/reports/profit', [ReportController::class, 'profit'], ['perm:reports.profit']);
     $r->get('/activity', [ReportController::class, 'activity'], ['perm:settings.manage']);
+
+    // অনলাইন স্টোর
+    $r->get('/store', [StoreAdminController::class, 'index'], ['perm:settings.manage']);
+    $r->post('/store/settings/{section}', [StoreAdminController::class, 'save'], ['perm:settings.manage']);
+    $r->post('/store/upload', [StoreAdminController::class, 'upload'], ['perm:products.manage']);
+    $r->get('/store/categories', [StoreAdminController::class, 'categories'], ['perm:products.manage']);
+    $r->post('/store/categories', [StoreAdminController::class, 'saveCategory'], ['perm:products.manage']);
+    $r->post('/store/categories/{id}', [StoreAdminController::class, 'saveCategory'], ['perm:products.manage']);
+    $r->post('/store/categories/{id}/delete', [StoreAdminController::class, 'deleteCategory'], ['perm:products.manage']);
+    $r->get('/store/pages', [StoreAdminController::class, 'pages'], ['perm:settings.manage']);
+    $r->post('/store/pages', [StoreAdminController::class, 'savePage'], ['perm:settings.manage']);
+    $r->post('/store/pages/starter', [StoreAdminController::class, 'starterPages'], ['perm:settings.manage']);
+    $r->post('/store/pages/{id}', [StoreAdminController::class, 'savePage'], ['perm:settings.manage']);
+    $r->post('/store/pages/{id}/delete', [StoreAdminController::class, 'deletePage'], ['perm:settings.manage']);
+    $r->get('/store/domains', [StoreAdminController::class, 'domains'], ['perm:settings.manage']);
+    $r->post('/store/domains', [StoreAdminController::class, 'addDomain'], ['perm:settings.manage']);
+    $r->post('/store/domains/{id}/check', [StoreAdminController::class, 'checkDomain'], ['perm:settings.manage']);
+    $r->post('/store/domains/{id}/delete', [StoreAdminController::class, 'deleteDomain'], ['perm:settings.manage']);
 
     // সেটিংস ও টিম
     $r->get('/settings', [SettingsController::class, 'index'], ['perm:settings.manage']);

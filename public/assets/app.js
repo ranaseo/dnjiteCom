@@ -19,13 +19,15 @@
     const btn = e.target.closest('[data-copy]');
     if (!btn) return;
     e.preventDefault();
-    const src = $(btn.dataset.copy);
-    if (!src) return;
-    const text = src.value ?? src.textContent;
+    // "#id" হলে সেই ঘরের লেখা, নইলে data-copy-র মানটাই
+    const isSel = btn.dataset.copy.startsWith('#');
+    const src = isSel ? $(btn.dataset.copy) : null;
+    if (isSel && !src) return;
+    const text = isSel ? (src.value ?? src.textContent) : btn.dataset.copy;
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      src.select?.();
+      src?.select?.();
       document.execCommand('copy');
     }
     const old = btn.textContent;
@@ -193,4 +195,54 @@
         .then(() => loc.dataset.area && load(area, 'areas', loc.dataset.zone, loc.dataset.area));
     }
   }
+
+  // ছবি আপলোড (স্টোর): data-upload="ফোল্ডার" ফাইল বাছাই করলে URL ঘরে বসে
+  async function uploadImage(file, folder) {
+    const fd = new FormData();
+    fd.append('file', file); fd.append('folder', folder); fd.append('_token', csrf());
+    const r = await fetch((document.body.dataset.base || '') + '/store/upload', { method: 'POST', body: fd, headers: { Accept: 'application/json', 'X-CSRF-Token': csrf() } });
+    const j = await r.json().catch(() => ({ ok: false, error: 'আপলোড হয়নি (' + r.status + ')' }));
+    if (!j.ok) throw new Error(j.error || 'আপলোড হয়নি');
+    return j.url;
+  }
+  document.addEventListener('change', async (e) => {
+    const inp = e.target.closest('input[type=file][data-upload]');
+    if (!inp || !inp.files.length) return;
+    const wrap = inp.closest('[data-image-field],[data-images-field]');
+    const label = inp.closest('label'), old = label?.firstChild?.textContent;
+    if (label?.firstChild) label.firstChild.textContent = 'আপলোড হচ্ছে…';
+    try {
+      for (const f of Array.from(inp.files)) {
+        const url = await uploadImage(f, inp.dataset.upload);
+        if (wrap?.matches('[data-images-field]')) {
+          const ta = wrap.querySelector('textarea');
+          ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + url;
+          ta.dispatchEvent(new Event('input', { bubbles: true }));
+        } else if (wrap) {
+          wrap.querySelector('[data-image-input]').value = url;
+          const pv = wrap.querySelector('[data-image-preview]');
+          if (pv) { pv.src = url; pv.classList.remove('invisible'); }
+        }
+      }
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      if (label?.firstChild) label.firstChild.textContent = old;
+      inp.value = '';
+    }
+  });
+  // একাধিক ছবির ঘরের প্রিভিউ
+  const renderThumbs = (wrap) => {
+    const box = wrap.querySelector('[data-thumbs]');
+    if (!box) return;
+    const urls = wrap.querySelector('textarea').value.split(/\s+/).filter((u) => /^https?:\/\/|^\//.test(u));
+    box.innerHTML = urls.map((u) => '<img src="' + esc(u) + '" alt="" class="w-16 h-16 rounded-lg object-cover border border-slate-200 bg-slate-100">').join('');
+  };
+  $$('[data-images-field]').forEach((w) => { renderThumbs(w); w.addEventListener('input', () => renderThumbs(w)); });
+  document.addEventListener('input', (e) => {
+    const inp = e.target.closest('[data-image-input]');
+    if (!inp) return;
+    const pv = inp.closest('[data-image-field]')?.querySelector('[data-image-preview]');
+    if (pv) { pv.src = inp.value || 'data:,'; pv.classList.toggle('invisible', !inp.value); }
+  });
 })();

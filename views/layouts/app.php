@@ -20,6 +20,7 @@ $nav = [
     ['/shipments', 'পার্সেল ট্র্যাকিং', 'M12 21s-7-6.2-7-11a7 7 0 1114 0c0 4.8-7 11-7 11zM12 12a2 2 0 100-4 2 2 0 000 4z', 'orders.view'],
     ['/cod', 'COD হিসাব', 'M3 7h18v10H3zM12 15a3 3 0 100-6 3 3 0 000 6z', 'cod.manage'],
     ['/products', 'পণ্য ও স্টক', 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8', 'orders.view'],
+    ['/store', 'অনলাইন স্টোর', 'M3 9l1.5-5h15L21 9M3 9h18M3 9a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0M5 12v8h14v-8M10 20v-5h4v5', 'settings.manage'],
     ['/customers', 'গ্রাহক', 'M16 11a4 4 0 10-8 0 4 4 0 008 0zM4 21a8 8 0 0116 0', 'orders.view'],
     ['/expenses', 'খরচ', 'M12 3v18M17 7H9.5a3 3 0 000 6h5a3 3 0 010 6H6', 'expenses.manage'],
     ['/reports/profit', 'লাভ-ক্ষতি', 'M4 20V10M10 20V4M16 20v-7M22 20H2', 'reports.profit'],

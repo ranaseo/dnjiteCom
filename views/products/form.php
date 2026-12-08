@@ -1,6 +1,8 @@
 <?php
 $p = $product ?? [];
 $v = fn($k, $d = '') => old($k, $p[$k] ?? $d);
+$imgs = json_decode((string) ($p['images'] ?? ''), true);
+$imagesText = (string) old('images', is_array($imgs) ? implode("\n", $imgs) : '');
 $reasons = ['opening' => 'শুরুর স্টক', 'purchase' => 'কেনা', 'sale' => 'বিক্রি', 'return' => 'রিটার্ন', 'adjust' => 'সমন্বয়', 'damage' => 'নষ্ট', 'booking_cancelled' => 'বুকিং বাতিল'];
 ?>
 <div class="flex items-center justify-between"><h1 class="text-xl font-semibold text-slate-900"><?= e($title) ?></h1><a href="<?= e(url('products')) ?>" class="btn">← তালিকা</a></div>
@@ -15,6 +17,21 @@ $reasons = ['opening' => 'শুরুর স্টক', 'purchase' => 'কে�
     <div><label class="label">স্টক কম হলে সতর্কতা</label><input name="low_stock_alert" type="number" min="0" class="input num" value="<?= e($v('low_stock_alert', 5)) ?>"></div>
     <div><label class="label">ওজন (কেজি)</label><input name="weight_kg" type="number" step="0.1" min="0.1" class="input num" value="<?= e($v('weight_kg', 0.5)) ?>"></div>
     <?php if (!$product): ?><div><label class="label">শুরুর স্টক</label><input name="opening_stock" type="number" class="input num" value="0"></div><?php endif; ?>
+    <div class="sm:col-span-2 border-t border-slate-100 pt-4"><h2 class="font-semibold">অনলাইন স্টোর</h2><p class="hint">নিজের <a href="<?= e(url('store')) ?>" class="text-emerald-700">অনলাইন স্টোরে</a> কেমন দেখাবে</p></div>
+    <div><label class="label">ক্যাটাগরি</label><select name="category_id" class="input"><option value="">— নেই —</option><?php foreach ($categories as $c): ?><option value="<?= (int) $c['id'] ?>" <?= (int) $v('category_id', 0) === (int) $c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?></option><?php endforeach; ?></select><?php if (!$categories): ?><p class="hint"><a href="<?= e(url('store/categories')) ?>" class="text-emerald-700">ক্যাটাগরি বানান →</a></p><?php endif; ?></div>
+    <div><label class="label">আগের দাম (কাটা দাম, ঐচ্ছিক)</label><input name="compare_price" type="number" step="0.01" min="0" class="input num" value="<?= e($v('compare_price', 0)) ?>"><p class="hint">বিক্রয়মূল্যের চেয়ে বেশি হলে "% ছাড়" দেখাবে</p></div>
+    <div class="sm:col-span-2" data-images-field>
+      <label class="label">ছবি</label>
+      <div class="flex flex-wrap gap-2 mb-2" data-thumbs></div>
+      <textarea name="images" rows="2" class="input font-mono text-xs" placeholder="প্রতি লাইনে একটা ছবির লিংক — অথবা আপলোড করুন"><?= e($imagesText) ?></textarea>
+      <div class="flex items-center gap-2 mt-2"><label class="btn btn-sm cursor-pointer">ছবি আপলোড<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple class="hidden" data-upload="products"></label><span class="hint !mt-0">প্রথম ছবিটাই মূল ছবি। বর্গাকার (১০০০×১০০০) ভালো।</span></div>
+    </div>
+    <div class="sm:col-span-2"><label class="label">বিবরণ</label><textarea name="description" rows="5" class="input"><?= e($v('description')) ?></textarea></div>
+    <div><label class="label">লিংক (ঐচ্ছিক)</label><input name="slug" class="input font-mono" value="<?= e($v('slug')) ?>" placeholder="নাম থেকে নিজে হবে"></div>
+    <div class="flex flex-col justify-end gap-2 text-sm">
+      <label class="flex items-center gap-2"><input type="hidden" name="is_published" value="0"><input type="checkbox" name="is_published" value="1" <?= (int) $v('is_published', 1) === 1 ? 'checked' : '' ?>> অনলাইন স্টোরে দেখান</label>
+      <label class="flex items-center gap-2"><input type="hidden" name="is_featured" value="0"><input type="checkbox" name="is_featured" value="1" <?= (int) $v('is_featured', 0) === 1 ? 'checked' : '' ?>> হোমপেজে "বিশেষ পণ্য"-তে রাখুন</label>
+    </div>
     <div class="flex items-center gap-2 sm:col-span-2"><input type="hidden" name="is_active" value="0"><input type="checkbox" id="is_active" name="is_active" value="1" <?= (int) $v('is_active', 1) === 1 ? 'checked' : '' ?>><label for="is_active" class="text-sm">চালু (অর্ডার ফর্মে দেখাবে)</label></div>
     <div class="sm:col-span-2"><button class="btn btn-primary">সেভ করুন</button></div>
   </form>

@@ -15,10 +15,13 @@ return [
             'plan' => 'string:30|default:free',
             'status' => 'string:20|default:active',
             'webhook_token' => 'string:64',
+            // অনলাইন স্টোর: shop.dnjit.com/<store_slug>
+            'store_slug' => 'string:60|null',
+            'store_enabled' => 'bool|default:0',
             'created_at' => 'datetime|null',
             'updated_at' => 'datetime|null',
         ],
-        'indexes' => [['webhook_token', true]],
+        'indexes' => [['webhook_token', true], ['store_slug', true]],
     ],
     'users' => [
         'columns' => [
@@ -114,10 +117,18 @@ return [
             'low_stock_alert' => 'int|default:5',
             'weight_kg' => 'money|default:0.5',
             'is_active' => 'bool|default:1',
+            // অনলাইন স্টোরের জন্য
+            'slug' => 'string:200|null',
+            'description' => 'text|null',
+            'images' => 'text|null',
+            'category_id' => 'fk|null',
+            'compare_price' => 'money|default:0',
+            'is_published' => 'bool|default:1',
+            'is_featured' => 'bool|default:0',
             'created_at' => 'datetime|null',
             'updated_at' => 'datetime|null',
         ],
-        'indexes' => [['business_id,sku', false]],
+        'indexes' => [['business_id,sku', false], ['business_id,slug', false], ['business_id,category_id', false]],
     ],
     'stock_movements' => [
         'columns' => [
@@ -159,10 +170,12 @@ return [
             'created_by' => 'fk|null',
             'confirmed_at' => 'datetime|null',
             'stock_deducted' => 'bool|default:0',
+            // গ্রাহকের "অর্ডার সফল/ট্র্যাক" পেজের গোপন লিংক
+            'public_token' => 'string:40|null',
             'created_at' => 'datetime|null',
             'updated_at' => 'datetime|null',
         ],
-        'indexes' => [['business_id,invoice', true], ['business_id,status', false], ['recipient_phone', false], ['business_id,external_id', false], ['integration_id,external_id', true]],
+        'indexes' => [['business_id,invoice', true], ['business_id,status', false], ['recipient_phone', false], ['business_id,external_id', false], ['integration_id,external_id', true], ['public_token', true]],
     ],
     'order_items' => [
         'columns' => [
@@ -370,5 +383,44 @@ return [
             'updated_at' => 'datetime|null',
         ],
         'indexes' => [['order_id', true], ['business_id,status', false]],
+    ],
+    'categories' => [
+        'columns' => [
+            'id' => 'id',
+            'business_id' => 'fk',
+            'name' => 'string:120',
+            'slug' => 'string:140',
+            'image' => 'string:255|null',
+            'sort' => 'int|default:0',
+            'created_at' => 'datetime|null',
+        ],
+        'indexes' => [['business_id,slug', true]],
+    ],
+    'store_pages' => [
+        'columns' => [
+            'id' => 'id',
+            'business_id' => 'fk',
+            'title' => 'string:150',
+            'slug' => 'string:160',
+            'body' => 'text|null',
+            'is_published' => 'bool|default:1',
+            'sort' => 'int|default:0',
+            'created_at' => 'datetime|null',
+            'updated_at' => 'datetime|null',
+        ],
+        'indexes' => [['business_id,slug', true]],
+    ],
+    // স্টোরের নিজের ডোমেইন (যেমন www.myshop.com)
+    'domains' => [
+        'columns' => [
+            'id' => 'id',
+            'business_id' => 'fk',
+            'host' => 'string:190',
+            'status' => 'string:16|default:pending',
+            'last_error' => 'string:255|null',
+            'verified_at' => 'datetime|null',
+            'created_at' => 'datetime|null',
+        ],
+        'indexes' => [['host', true], ['business_id', false]],
     ],
 ];

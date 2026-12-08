@@ -19,6 +19,24 @@ final class Cache
         return $value;
     }
 
+    public static function get(string $key): mixed
+    {
+        $row = DB::one('SELECT value, expires_at FROM cache WHERE ' . DB::ident('key') . ' = ?', [$key]);
+        return $row && (int) $row['expires_at'] > time() ? json_decode((string) $row['value'], true) : null;
+    }
+
+    /**
+     * সময়ের জানালায় কতবার হলো (রেট লিমিট)। এবারেরটা গুনে মোট সংখ্যা ফেরত দেয়।
+     */
+    public static function hit(string $key, int $windowSeconds): int
+    {
+        $now = time();
+        $list = array_values(array_filter((array) (self::get($key) ?? []), fn($t) => is_int($t) && $t > $now - $windowSeconds));
+        $list[] = $now;
+        self::put($key, $list, $windowSeconds);
+        return count($list);
+    }
+
     public static function put(string $key, mixed $value, int $seconds): void
     {
         $json = json_encode($value, JSON_UNESCAPED_UNICODE);

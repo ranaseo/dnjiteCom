@@ -10,6 +10,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Services\Activity;
 use App\Services\StockService;
+use App\Services\StoreService;
 
 final class ProductController
 {
@@ -33,7 +34,7 @@ final class ProductController
 
     public function create(Request $req): string
     {
-        return view('products/form', ['title' => 'নতুন পণ্য', 'product' => null, 'movements' => []]);
+        return view('products/form', ['title' => 'নতুন পণ্য', 'product' => null, 'movements' => [], 'categories' => $this->categories()]);
     }
 
     public function store(Request $req): never
@@ -54,7 +55,7 @@ final class ProductController
     {
         $p = $this->find((int) $id);
         $movements = DB::all('SELECT m.*, u.name AS user_name FROM stock_movements m LEFT JOIN users u ON u.id = m.user_id WHERE m.product_id = ? ORDER BY m.id DESC LIMIT 50', [$p['id']]);
-        return view('products/form', ['title' => $p['name'], 'product' => $p, 'movements' => $movements]);
+        return view('products/form', ['title' => $p['name'], 'product' => $p, 'movements' => $movements, 'categories' => $this->categories()]);
     }
 
     public function update(Request $req, string $id): never
@@ -89,6 +90,11 @@ final class ProductController
         return Response::json(['ok' => true, 'products' => $rows]);
     }
 
+    private function categories(): array
+    {
+        return DB::all('SELECT id, name FROM categories WHERE business_id = ? ORDER BY sort, name', [bid()]);
+    }
+
     private function find(int $id): array
     {
         return DB::one('SELECT * FROM products WHERE id = ? AND business_id = ?', [$id, bid()]) ?? throw new HttpError(404);
@@ -116,6 +122,35 @@ final class ProductController
             'low_stock_alert' => $req->int('low_stock_alert', 5),
             'weight_kg' => max(0.1, $req->num('weight_kg', 0.5)),
             'is_active' => $req->str('is_active', '1') === '1' ? 1 : 0,
+        ] + $this->storeInput($req, $name);
+    }
+
+    /** অনলাইন স্টোরের ঘর (ফর্মে না থাকলে — যেমন পুরোনো API — কিছু বদলায় না) */
+    private function storeInput(Request $req, string $name): array
+    {
+        if (!array_key_exists('is_published', $req->post)) {
+            return [];
+        }
+        $id = (int) ($req->params['id'] ?? 0);
+        $images = [];
+        foreach (preg_split('/\s+/', (string) ($req->post['images'] ?? '')) ?: [] as $u) {
+            if (preg_match('#^(https?://|/)\S+$#', $u) && mb_strlen($u) <= 500 && !in_array($u, $images, true)) {
+                $images[] = $u;
+            }
+        }
+        $cat = $req->int('category_id');
+        if ($cat && !DB::value('SELECT id FROM categories WHERE id = ? AND business_id = ?', [$cat, bid()])) {
+            $cat = 0;
+        }
+        $compare = $req->num('compare_price');
+        return [
+            'slug' => StoreService::uniqueSlug('products', bid(), StoreService::slugify($req->str('slug') ?: $name, 'product'), $id ?: null),
+            'description' => mb_substr((string) ($req->post['description'] ?? ''), 0, 20000) ?: null,
+            'images' => $images ? json_encode(array_slice($images, 0, 12), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : null,
+            'category_id' => $cat ?: null,
+            'compare_price' => $compare > 0 ? $compare : 0,
+            'is_published' => $req->str('is_published') === '1' ? 1 : 0,
+            'is_featured' => $req->str('is_featured') === '1' ? 1 : 0,
         ];
     }
 }

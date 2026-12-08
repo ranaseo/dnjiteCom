@@ -19,7 +19,7 @@ final class CollectController
 
     public function checkout(Request $req, string $key): Response
     {
-        $int = DB::one("SELECT * FROM integrations WHERE public_key = ? AND type = 'woocommerce' AND is_active = 1", [$key]);
+        $int = DB::one("SELECT * FROM integrations WHERE public_key = ? AND type IN ('woocommerce', 'store') AND is_active = 1", [$key]);
         if (!$int || strlen($req->raw) > 20000) {
             return new Response('', 204, self::CORS);
         }
