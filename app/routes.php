@@ -123,6 +123,9 @@ $r->group(['auth', 'csrf'], function ($r) {
     $r->post('/settings/test/{courier}', [SettingsController::class, 'test'], ['perm:settings.manage']);
     $r->post('/integrations', [SettingsController::class, 'addIntegration'], ['perm:settings.manage']);
     $r->post('/integrations/{id}/delete', [SettingsController::class, 'deleteIntegration'], ['perm:settings.manage']);
+    $r->post('/integrations/{id}/api-keys', [SettingsController::class, 'wooKeys'], ['perm:settings.manage']);
+    $r->post('/integrations/{id}/import', [SettingsController::class, 'wooImport'], ['perm:settings.manage']);
+    $r->post('/gsheet/backfill', [SettingsController::class, 'gsheetBackfill'], ['perm:settings.manage']);
     $r->get('/users', [UserController::class, 'index'], ['perm:users.manage']);
     $r->post('/users', [UserController::class, 'store'], ['perm:users.manage']);
     $r->post('/users/{id}/role', [UserController::class, 'role'], ['perm:users.manage']);

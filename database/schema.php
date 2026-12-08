@@ -71,6 +71,10 @@ return [
             'last_received_at' => 'datetime|null',
             // ওয়েবসাইটের ব্রাউজার থেকে অসম্পূর্ণ চেকআউট পাঠানোর প্রকাশ্য কী (গোপন নয়, শুধু স্টোর চেনায়)
             'public_key' => 'string:40|null',
+            // পুরোনো পণ্য/অর্ডার ইমপোর্টের জন্য WooCommerce REST API কী (এনক্রিপ্ট করা)
+            'api_key' => 'text|null',
+            'api_secret' => 'text|null',
+            'last_import_at' => 'datetime|null',
             'created_at' => 'datetime|null',
         ],
         'indexes' => [['token', true], ['public_key', true]],
@@ -125,10 +129,12 @@ return [
             'compare_price' => 'money|default:0',
             'is_published' => 'bool|default:1',
             'is_featured' => 'bool|default:0',
+            // WooCommerce থেকে ইমপোর্ট হলে সেখানকার পণ্য/ভ্যারিয়েশনের id (আবার ইমপোর্টে ডুপ্লিকেট নয়)
+            'woo_id' => 'string:40|null',
             'created_at' => 'datetime|null',
             'updated_at' => 'datetime|null',
         ],
-        'indexes' => [['business_id,sku', false], ['business_id,slug', false], ['business_id,category_id', false]],
+        'indexes' => [['business_id,sku', false], ['business_id,slug', false], ['business_id,category_id', false], ['business_id,woo_id', false]],
     ],
     'stock_movements' => [
         'columns' => [

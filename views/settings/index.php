@@ -1,7 +1,7 @@
 <?php
 use App\Services\Couriers\Couriers;
 
-$tabs = ['general' => 'সাধারণ', 'couriers' => 'কুরিয়ার', 'sms' => 'SMS', 'telegram' => 'Telegram', 'tracking' => 'বিজ্ঞাপন ট্র্যাকিং', 'fraud' => 'ফ্রড চেক', 'integrations' => 'ওয়েবসাইট সংযোগ'];
+$tabs = ['general' => 'সাধারণ', 'couriers' => 'কুরিয়ার', 'sms' => 'SMS', 'telegram' => 'Telegram', 'gsheet' => 'Google Sheets', 'tracking' => 'বিজ্ঞাপন ট্র্যাকিং', 'fraud' => 'ফ্রড চেক', 'integrations' => 'ওয়েবসাইট সংযোগ'];
 if (!isset($tabs[$tab])) {
     $tab = $tab === 'webhooks' ? 'couriers' : 'general';
 }
@@ -19,7 +19,7 @@ $outboxTable = function (array $rows, string $tab): string {
     $label = ['sent' => 'পাঠানো হয়েছে', 'pending' => 'অপেক্ষায়', 'sending' => 'পাঠানো হচ্ছে', 'failed' => 'ব্যর্থ'];
     $h = '<div class="overflow-x-auto"><table class="tbl"><tr><th>কোথায়</th><th>অর্ডার</th><th>অবস্থা</th><th>সময়</th><th></th></tr>';
     foreach ($rows as $r) {
-        $h .= '<tr><td>' . e(['meta' => 'Meta', 'tiktok' => 'TikTok', 'ga4' => 'GA4', 'telegram' => 'Telegram'][$r['kind']] ?? $r['kind']) . '</td>'
+        $h .= '<tr><td>' . e(['meta' => 'Meta', 'tiktok' => 'TikTok', 'ga4' => 'GA4', 'telegram' => 'Telegram', 'gsheet' => 'Google Sheet'][$r['kind']] ?? $r['kind']) . '</td>'
             . '<td class="text-sm">' . e((string) $r['label']) . '</td>'
             . '<td><span class="badge ' . ($badge[$r['status']] ?? '') . '">' . e($label[$r['status']] ?? $r['status']) . '</span>'
             . ($r['last_error'] ? '<div class="text-xs text-rose-700 mt-1 max-w-72">' . e($r['last_error']) . '</div>' : '') . '</td>'
@@ -242,6 +242,7 @@ $outboxTable = function (array $rows, string $tab): string {
     <div class="card-h"><h2>সংযুক্ত স্টোর</h2></div>
     <?php if ($newSecret): ?><div class="mx-4 mt-3 rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm">নতুন স্টোরের Secret (একবারই দেখানো হচ্ছে, কপি করে রাখুন):<div class="font-mono break-all bg-white border rounded px-2 py-1 mt-1 select-all"><?= e($newSecret) ?></div></div><?php endif; ?>
     <ul class="divide-y divide-slate-100">
+      <?php $integrations = array_values(array_filter($integrations, fn($x) => $x['type'] === 'woocommerce')); ?>
       <?php foreach ($integrations as $i): ?>
         <li class="p-4 text-sm space-y-1">
           <div class="flex justify-between gap-2"><span class="font-medium"><?= e($i['name']) ?></span>
@@ -249,6 +250,37 @@ $outboxTable = function (array $rows, string $tab): string {
           <div class="text-xs text-slate-500">Delivery URL:</div>
           <div class="font-mono text-xs break-all bg-slate-50 border rounded px-2 py-1 select-all"><?= e(url('webhook/woocommerce/' . $i['token'])) ?></div>
           <div class="text-xs text-slate-500">শেষ অর্ডার এসেছে: <?= bn_date($i['last_received_at'], true) ?></div>
+          <details class="pt-1" <?= App\Services\WooSync::hasKeys($i) ? 'open' : '' ?>><summary class="cursor-pointer text-xs text-emerald-700">আগের পণ্য ও অর্ডার এক ক্লিকে আনুন</summary>
+            <div class="mt-2 space-y-3 rounded-lg border border-slate-200 p-3">
+              <ol class="text-xs text-slate-600 list-decimal pl-5 space-y-0.5">
+                <li>WordPress → WooCommerce → Settings → Advanced → <b>REST API</b> → Add key</li>
+                <li>Description: DNJ IT eCom, Permissions: <b>Read</b> → Generate API key</li>
+                <li>Consumer key আর Consumer secret নিচে বসিয়ে সেভ করুন (আমরা শুধু পড়ি, ওয়েবসাইটে কিছু বদলাই না)</li>
+              </ol>
+              <form method="post" action="<?= e(url('integrations/' . $i['id'] . '/api-keys')) ?>" class="space-y-2">
+                <?= csrf_field() ?>
+                <input name="url" class="input" value="<?= e((string) $i['url']) ?>" placeholder="https://dnj-shop.com" required>
+                <div class="grid sm:grid-cols-2 gap-2">
+                  <input name="api_key" class="input font-mono !text-xs" autocomplete="off" placeholder="<?= $i['api_key'] ? 'ck_•••••• (সেভ করা আছে)' : 'ck_…' ?>">
+                  <input name="api_secret" class="input font-mono !text-xs" autocomplete="off" placeholder="<?= $i['api_secret'] ? 'cs_•••••• (সেভ করা আছে)' : 'cs_…' ?>">
+                </div>
+                <button class="btn btn-sm">সেভ ও পরীক্ষা</button>
+              </form>
+              <?php if (App\Services\WooSync::hasKeys($i)): ?>
+              <div class="border-t border-slate-100 pt-3 space-y-2" data-woo-import="<?= e(url('integrations/' . $i['id'] . '/import')) ?>">
+                <div class="flex flex-wrap gap-2 items-center">
+                  <button type="button" class="btn btn-sm btn-primary" data-woo-run="products">পণ্য আনুন</button>
+                  <select class="input !w-auto !py-1 text-xs" data-woo-since>
+                    <option value="30">শেষ ৩০ দিনের অর্ডার</option><option value="90" selected>শেষ ৯০ দিনের অর্ডার</option><option value="365">শেষ ১ বছরের অর্ডার</option><option value="0">সব অর্ডার</option>
+                  </select>
+                  <button type="button" class="btn btn-sm btn-primary" data-woo-run="orders">অর্ডার আনুন</button>
+                </div>
+                <div class="text-xs text-slate-600" data-woo-status><?= $i['last_import_at'] ? 'শেষ ইমপোর্ট: ' . e(bn_date($i['last_import_at'], true)) : 'আগে পণ্য, তারপর অর্ডার আনুন — SKU মিলিয়ে অর্ডারের পণ্য চেনা যায়।' ?></div>
+                <p class="hint">আবার চালালেও ডুপ্লিকেট হয় না। পুরোনো অর্ডার আনার সময় SMS, Telegram, পিক্সেল বা শিটে কিছু যায় না। Completed → ডেলিভারি, Cancelled/Failed → বাতিল, Processing/Pending → নতুন। আগে থেকে থাকা পণ্যের স্টক আর ক্রয়মূল্য বদলায় না।</p>
+              </div>
+              <?php endif; ?>
+            </div>
+          </details>
           <?php if ($i['public_key']): ?>
           <details class="pt-1"><summary class="cursor-pointer text-xs text-emerald-700">অসম্পূর্ণ অর্ডার ধরার স্ক্রিপ্ট</summary>
             <p class="text-xs text-slate-600 mt-1">চেকআউটে ফোন নম্বর দিয়ে অর্ডার না করে চলে গেলে "অসম্পূর্ণ অর্ডার" তালিকায় আসবে। ওয়েবসাইটের ফুটারে বসান — যেমন <b>Header Footer Code Manager</b> বা <b>WPCode</b> প্লাগইন দিয়ে, শুধু Checkout পেজে।</p>
@@ -260,6 +292,44 @@ $outboxTable = function (array $rows, string $tab): string {
       <?php endforeach; ?>
       <?php if (!$integrations): ?><li class="p-6 text-center text-sm text-slate-500">কোনো স্টোর যুক্ত নেই</li><?php endif; ?>
     </ul>
+  </div>
+</div>
+<?php endif; ?>
+
+<?php if ($tab === 'gsheet'): ?>
+<div class="grid lg:grid-cols-2 gap-4">
+  <form method="post" action="<?= e(url('settings/gsheet')) ?>" class="card card-b space-y-4">
+    <?= csrf_field() ?>
+    <h2 class="font-semibold">নতুন অর্ডার Google Sheet-এ</h2>
+    <p class="text-sm text-slate-600">প্রতিটা নতুন অর্ডার শিটে নতুন সারি হয়ে যাবে; অবস্থা বদলালে (কনফার্ম, কুরিয়ারে, ডেলিভারি…) একই সারি আপডেট হবে। কোনো Google লগইন বা পাসওয়ার্ড এখানে দিতে হয় না।</p>
+    <ol class="text-xs text-slate-600 list-decimal pl-5 space-y-1">
+      <li>নতুন একটা Google Sheet খুলুন → <b>Extensions → Apps Script</b></li>
+      <li>সেখানে যা আছে মুছে ডান পাশের কোড পেস্ট করুন → Save</li>
+      <li><b>Deploy → New deployment</b> → টাইপ <b>Web app</b> → Execute as: <b>Me</b>, Who has access: <b>Anyone</b> → Deploy (প্রথমবার Google অনুমতি চাইবে — Allow দিন)</li>
+      <li>যে <b>Web app URL</b> দেখাবে (…/exec দিয়ে শেষ) সেটা নিচে বসিয়ে সেভ করুন, তারপর "পরীক্ষা" চাপুন</li>
+    </ol>
+    <div><label class="label">Web app URL</label><?= $secretWithClear('gsheet_url', $v['gsheet_url'], 'https://script.google.com/macros/s/…/exec') ?></div>
+    <label class="flex items-center gap-2"><input type="checkbox" name="gsheet_on" value="1" <?= $v['gsheet_on'] === '1' ? 'checked' : '' ?>> চালু (নতুন অর্ডার আর অবস্থা বদল শিটে যাবে)</label>
+    <div class="flex flex-wrap gap-2">
+      <button class="btn btn-primary">সেভ</button>
+    </div>
+  </form>
+  <div class="card card-b space-y-3">
+    <div class="flex items-center justify-between"><h2 class="font-semibold">Apps Script কোড</h2><button type="button" class="btn btn-sm" data-copy="#gsScript">কপি</button></div>
+    <textarea id="gsScript" rows="14" readonly class="input font-mono !text-xs" onclick="this.select()"><?= e($gsheetScript) ?></textarea>
+    <p class="hint">কোডে আপনার দোকানের গোপন টোকেন আছে — এটা ছাড়া কেউ শিটে লিখতে পারবে না। কোড কাউকে শেয়ার করবেন না।</p>
+  </div>
+  <div class="card card-b space-y-3">
+    <h2 class="font-semibold">পরীক্ষা ও আগের অর্ডার</h2>
+    <div class="flex flex-wrap gap-2">
+      <form method="post" action="<?= e(url('settings/test-gsheet')) ?>"><?= csrf_field() ?><button class="btn">পরীক্ষা (শেষ অর্ডারটা পাঠান)</button></form>
+      <button type="button" class="btn" data-gs-backfill="<?= e(url('gsheet/backfill')) ?>">আগের সব অর্ডার শিটে পাঠান</button>
+    </div>
+    <div class="text-xs text-slate-600" data-gs-status></div>
+  </div>
+  <div class="card card-b">
+    <h2 class="font-semibold mb-2">শেষ কয়েকটা পাঠানো</h2>
+    <?= $outboxTable(array_values(array_filter($outbox, fn($r) => $r['kind'] === 'gsheet')), 'gsheet') ?>
   </div>
 </div>
 <?php endif; ?>

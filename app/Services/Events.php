@@ -13,14 +13,21 @@ use App\Core\DB;
  */
 final class Events
 {
+    /** পুরোনো অর্ডার ইমপোর্টের সময় true — Telegram/পিক্সেল/শিটে পুরোনো অর্ডার যেন না যায় */
+    public static bool $muted = false;
+
     public static function orderCreated(int $orderId): void
     {
+        if (self::$muted) {
+            return;
+        }
         $order = DB::one('SELECT * FROM orders WHERE id = ?', [$orderId]);
         if (!$order) {
             return;
         }
         self::safe(fn() => IncompleteService::markConverted($order));
         self::safe(fn() => Telegram::onEvent($order, 'new'));
+        self::safe(fn() => GoogleSheets::onEvent($order));
         if ($order['status'] !== 'new') {
             self::orderStatusChanged($orderId, 'new', (string) $order['status']);
         }
@@ -28,7 +35,7 @@ final class Events
 
     public static function orderStatusChanged(int $orderId, string $from, string $to): void
     {
-        if ($from === $to) {
+        if ($from === $to || self::$muted) {
             return;
         }
         $order = DB::one('SELECT * FROM orders WHERE id = ?', [$orderId]);
@@ -39,6 +46,7 @@ final class Events
             self::safe(fn() => ReturnService::open($order));
         }
         self::safe(fn() => Tracking::onStatus($order, $to));
+        self::safe(fn() => GoogleSheets::onEvent($order));
         $tg = match ($to) {
             'cancelled' => 'cancelled',
             'delivered', 'partial' => 'delivered',

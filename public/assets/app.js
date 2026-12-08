@@ -245,4 +245,51 @@
     const pv = inp.closest('[data-image-field]')?.querySelector('[data-image-preview]');
     if (pv) { pv.src = inp.value || 'data:,'; pv.classList.toggle('invisible', !inp.value); }
   });
+
+  // পেজে পেজে চলা কাজ (WooCommerce ইমপোর্ট, শিটে আগের অর্ডার) — শেষ না হওয়া পর্যন্ত পরের পেজ চায়
+  const postJson = async (url, data) => {
+    const body = new URLSearchParams({ ...data, _token: csrf() });
+    const r = await fetch(url, { method: 'POST', body, headers: { Accept: 'application/json', 'X-CSRF-Token': csrf() } });
+    const j = await r.json().catch(() => ({ ok: false, message: 'সার্ভার থেকে উত্তর আসেনি (' + r.status + ')' }));
+    if (!r.ok || !j.ok) throw new Error(j.message || j.error || 'ব্যর্থ');
+    return j;
+  };
+  $$('[data-woo-import]').forEach((box) => {
+    const status = box.querySelector('[data-woo-status]');
+    box.querySelectorAll('[data-woo-run]').forEach((btn) => btn.addEventListener('click', async () => {
+      const what = btn.dataset.wooRun, since = box.querySelector('[data-woo-since]')?.value || '0';
+      const label = what === 'products' ? 'পণ্য' : 'অর্ডার';
+      box.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      let page = 1, created = 0, updated = 0, skipped = 0;
+      try {
+        while (page) {
+          status.textContent = label + ' আনা হচ্ছে… পেজ ' + bn(page) + ' (নতুন ' + bn(created) + ', আগে ছিল ' + bn(updated) + ')';
+          const j = await postJson(box.dataset.wooImport, { what, page, since });
+          created += j.created; updated += j.updated; skipped += j.skipped;
+          page = j.next;
+        }
+        status.textContent = '✓ ' + label + ' আনা শেষ — নতুন ' + bn(created) + ', আগে থেকে ছিল/আপডেট ' + bn(updated) + (skipped ? ', বাদ ' + bn(skipped) : '');
+      } catch (err) {
+        status.textContent = '✗ ' + err.message + ' (যতটুকু এসেছে তা থাকবে; আবার চালালে বাকিটা আসবে)';
+      } finally {
+        box.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+      }
+    }));
+  });
+  $$('[data-gs-backfill]').forEach((btn) => btn.addEventListener('click', async () => {
+    const status = $('[data-gs-status]');
+    if (!window.confirm('আগের সব অর্ডার শিটে পাঠাবেন? (একই ইনভয়েস থাকলে সারি আপডেট হবে, ডুপ্লিকেট হবে না)')) return;
+    btn.disabled = true;
+    let after = 0, sent = 0;
+    try {
+      while (after !== null) {
+        status.textContent = 'পাঠানো হচ্ছে… ' + bn(sent) + 'টা';
+        const j = await postJson(btn.dataset.gsBackfill, { after });
+        sent += j.sent; after = j.next;
+      }
+      status.textContent = '✓ ' + bn(sent) + 'টা অর্ডার শিটে গেছে';
+    } catch (err) {
+      status.textContent = '✗ ' + err.message;
+    } finally { btn.disabled = false; }
+  }));
 })();

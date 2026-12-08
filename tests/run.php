@@ -682,9 +682,116 @@ check('স্টোরের বাকি পেজ', !$bad, implode(', ', $bad)
 actAs($B['uid'], $B['bid']);
 check('অন্য দোকান A-র ক্যাটাগরি মুছতে পারে না', http('POST', '/store/categories/' . $catId . '/delete')->status === 404 && DB::value('SELECT id FROM categories WHERE id = ?', [$catId]));
 
+
+section('Google Sheets');
+actAs($A['uid'], $A['bid']);
+$gsUrl = 'https://script.google.com/macros/s/AKfycbx1234567890abcdefghijklmnop/exec';
+$res = http('POST', '/settings/gsheet', ['gsheet_url' => 'https://evil.test/hook', 'gsheet_on' => '1']);
+check('ভুল লিংক নেয় না', (string) Settings::get($A['bid'], 'gsheet_url', '') === '');
+http('POST', '/settings/gsheet', ['gsheet_url' => $gsUrl, 'gsheet_on' => '1']);
+check('লিংক সেভ (এনক্রিপ্ট করা) ও চালু', App\Services\GoogleSheets::enabled($A['bid']) && DB::value("SELECT encrypted FROM settings WHERE business_id = ? AND " . DB::ident('key') . " = 'gsheet_url'", [$A['bid']]) == 1);
+$gtok = App\Services\GoogleSheets::token($A['bid']);
+check('স্ক্রিপ্টে টোকেন', str_contains(App\Services\GoogleSheets::script($A['bid']), "TOKEN = '$gtok'") && str_contains(http('GET', '/settings?tab=gsheet')->body, 'doPost'));
+DB::run("DELETE FROM outbox WHERE business_id = ?", [$A['bid']]);
+$gsOid = sampleOrder($A['bid'], '01744445555');
+check('নতুন অর্ডার → শিটের সারিতে', (bool) DB::value("SELECT id FROM outbox WHERE business_id = ? AND kind = 'gsheet' AND ref = ?", [$A['bid'], "order:$gsOid:gs:new"]));
+$sentBodies = [];
+HttpClient::fake(function ($m, $url, $h, $body) use (&$sentBodies, $gsUrl) {
+    if ($url === $gsUrl) { $sentBodies[] = $body; return ['status' => 302, 'body' => '<html>Moved</html>']; }
+    return ['status' => 200, 'body' => '{}'];
+});
+Outbox::drain(5, 50);
+$row = $sentBodies[0]['rows'][0] ?? [];
+$inv = DB::value('SELECT invoice FROM orders WHERE id = ?', [$gsOid]);
+check('শিটে গেল: টোকেন, ইনভয়েস, ফোন শূন্যসহ', ($sentBodies[0]['token'] ?? '') === $gtok && ($row[0] ?? '') === $inv && ($row[4] ?? '') === "'01744445555" && count($row) === count(App\Services\GoogleSheets::HEADERS)
+    && DB::value("SELECT status FROM outbox WHERE ref = ?", ["order:$gsOid:gs:new"]) === 'sent');
+OrderService::changeStatus(DB::one('SELECT * FROM orders WHERE id = ?', [$gsOid]), 'confirmed');
+check('অবস্থা বদল → আবার শিটে', (bool) DB::value("SELECT id FROM outbox WHERE ref = ?", ["order:$gsOid:gs:confirmed"]));
+HttpClient::fake(fn() => ['status' => 200, 'body' => '{"ok":false,"error":"token"}']);
+$r = App\Services\GoogleSheets::send($A['bid'], [['x']]);
+check('টোকেন না মিললে স্থায়ী ব্যর্থ', !$r['ok'] && !empty($r['permanent']));
+HttpClient::fake(fn() => ['status' => 200, 'body' => '{"ok":true,"count":3}']);
+$j = json_decode(http('POST', '/gsheet/backfill', ['after' => '0'], ['Accept' => 'application/json'])->body, true);
+check('আগের অর্ডার একসাথে শিটে', ($j['ok'] ?? false) && $j['sent'] > 0);
+Settings::set($A['bid'], 'gsheet_on', '0');
+HttpClient::fake(null);
+
+section('WooCommerce থেকে আগের পণ্য ও অর্ডার');
+actAs($A['uid'], $A['bid']);
+$wi = DB::one('SELECT * FROM integrations WHERE token = ?', [$intToken]);
+http('POST', '/integrations/' . $wi['id'] . '/api-keys', ['url' => 'https://site.test', 'api_key' => 'wrong', 'api_secret' => 'cs_' . str_repeat('b', 40)]);
+check('ভুল কী নেয় না', DB::value('SELECT api_key FROM integrations WHERE id = ?', [$wi['id']]) === null);
+$wooCalls = [];
+HttpClient::fake(function ($m, $url, $h) use (&$wooCalls) {
+    $wooCalls[] = $url;
+    $path = parse_url($url, PHP_URL_PATH);
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+    if (($h['Authorization'] ?? '') !== 'Basic ' . base64_encode('ck_' . str_repeat('a', 40) . ':cs_' . str_repeat('b', 40))) {
+        return ['status' => 401, 'body' => '{"message":"bad"}'];
+    }
+    if ($path === '/wp-json/wc/v3/products') {
+        if (($q['page'] ?? '1') !== '1') { return ['status' => 200, 'body' => '[]']; }
+        return ['status' => 200, 'body' => json_encode([
+            ['id' => 501, 'name' => 'Cotton Panjabi', 'type' => 'simple', 'status' => 'publish', 'sku' => 'PJ-1', 'price' => '1290', 'regular_price' => '1650', 'manage_stock' => true, 'stock_quantity' => 12,
+             'images' => [['src' => 'https://site.test/a.jpg']], 'short_description' => '<p>Soft &amp; cool</p>', 'categories' => [['name' => 'Panjabi']], 'slug' => 'cotton-panjabi', 'weight' => '0.4'],
+            ['id' => 502, 'name' => 'Koti', 'type' => 'variable', 'status' => 'publish', 'sku' => '', 'price' => '900', 'regular_price' => '', 'manage_stock' => false, 'images' => [], 'short_description' => '', 'categories' => [['name' => 'Uncategorized']], 'slug' => 'koti'],
+            ['id' => 503, 'name' => 'Old', 'type' => 'simple', 'status' => 'trash'],
+        ])];
+    }
+    if ($path === '/wp-json/wc/v3/products/502/variations') {
+        return ['status' => 200, 'body' => json_encode([
+            ['id' => 601, 'sku' => 'KT-M', 'price' => '900', 'regular_price' => '1100', 'manage_stock' => true, 'stock_quantity' => 3, 'attributes' => [['option' => 'M']], 'image' => ['src' => 'https://site.test/m.jpg']],
+            ['id' => 602, 'sku' => 'KT-L', 'price' => '950', 'regular_price' => '', 'manage_stock' => true, 'stock_quantity' => 0, 'attributes' => [['option' => 'L']]],
+        ])];
+    }
+    if ($path === '/wp-json/wc/v3/orders') {
+        if (($q['page'] ?? '1') !== '1') { return ['status' => 200, 'body' => '[]']; }
+        $base = ['billing' => ['first_name' => 'Sumi', 'last_name' => 'Akter', 'phone' => '01755566677', 'address_1' => 'House 3, Road 2, Uttara', 'city' => 'Dhaka'], 'shipping' => [], 'shipping_total' => '70', 'discount_total' => '0', 'payment_method' => 'cod', 'total' => '1360'];
+        return ['status' => 200, 'body' => json_encode([
+            $base + ['id' => 9101, 'number' => '9101', 'status' => 'completed', 'date_created' => '2026-09-01T10:00:00', 'line_items' => [['sku' => 'PJ-1', 'name' => 'Cotton Panjabi', 'quantity' => 1, 'total' => '1290']]],
+            $base + ['id' => 9102, 'number' => '9102', 'status' => 'processing', 'date_created' => '2026-12-08T09:00:00', 'line_items' => [['sku' => 'KT-M', 'name' => 'Koti - M', 'quantity' => 2, 'total' => '1800']]],
+            $base + ['id' => 9103, 'number' => '9103', 'status' => 'cancelled', 'date_created' => '2026-10-01T10:00:00', 'line_items' => []],
+            $base + ['id' => 9104, 'number' => '9104', 'status' => 'checkout-draft', 'line_items' => []],
+            $base + ['id' => 9001, 'number' => '9001', 'status' => 'processing', 'line_items' => []],
+        ])];
+    }
+    return ['status' => 404, 'body' => '{}'];
+});
+http('POST', '/integrations/' . $wi['id'] . '/api-keys', ['url' => 'https://site.test/', 'api_key' => 'ck_' . str_repeat('a', 40), 'api_secret' => 'cs_' . str_repeat('b', 40)]);
+$wi = DB::one('SELECT * FROM integrations WHERE id = ?', [$wi['id']]);
+check('কী এনক্রিপ্ট করে সেভ, সংযোগ পরীক্ষা', App\Services\WooSync::hasKeys($wi) && !str_contains((string) $wi['api_key'], 'ck_') && $wi['url'] === 'https://site.test' && in_array('https://site.test/wp-json/wc/v3/products?per_page=1', $wooCalls, true));
+$j = json_decode(http('POST', '/integrations/' . $wi['id'] . '/import', ['what' => 'products', 'page' => '1'], ['Accept' => 'application/json'])->body, true);
+$pj = DB::one('SELECT * FROM products WHERE business_id = ? AND woo_id = ?', [$A['bid'], '501']);
+$km = DB::one('SELECT * FROM products WHERE business_id = ? AND woo_id = ?', [$A['bid'], 'v601']);
+check('পণ্য এলো (সাধারণ + ভ্যারিয়েশন আলাদা, trash বাদ)', ($j['created'] ?? 0) === 3 && $j['skipped'] === 1 && $j['next'] === null && $pj && $km);
+check('দাম, কাটা দাম, ছবি, বিবরণ, ক্যাটাগরি, স্টক', $pj && (float) $pj['sale_price'] === 1290.0 && (float) $pj['compare_price'] === 1650.0 && (int) $pj['stock'] === 12 && $pj['description'] === 'Soft & cool'
+    && json_decode((string) $pj['images'], true) === ['https://site.test/a.jpg'] && DB::value('SELECT name FROM categories WHERE id = ?', [$pj['category_id']]) === 'Panjabi'
+    && $km['name'] === 'Koti — M' && $km['sku'] === 'KT-M' && (int) $km['stock'] === 3 && $km['category_id'] === null);
+DB::update('products', ['stock' => 40, 'cost_price' => 800], ['id' => $pj['id']]);
+$j = json_decode(http('POST', '/integrations/' . $wi['id'] . '/import', ['what' => 'products', 'page' => '1'], ['Accept' => 'application/json'])->body, true);
+$pj2 = DB::one('SELECT * FROM products WHERE id = ?', [$pj['id']]);
+check('আবার চালালে ডুপ্লিকেট নয়, স্টক/ক্রয়মূল্য অক্ষত', $j['created'] === 0 && $j['updated'] === 3 && (int) $pj2['stock'] === 40 && (float) $pj2['cost_price'] === 800.0 && (int) DB::value('SELECT COUNT(*) FROM products WHERE business_id = ? AND woo_id IS NOT NULL', [$A['bid']]) === 3);
+DB::run("DELETE FROM outbox WHERE business_id = ?", [$A['bid']]);
+Settings::set($A['bid'], 'telegram_bot_token', '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsawQ');
+$j = json_decode(http('POST', '/integrations/' . $wi['id'] . '/import', ['what' => 'orders', 'page' => '1', 'since' => '0'], ['Accept' => 'application/json'])->body, true);
+$o1 = DB::one('SELECT * FROM orders WHERE integration_id = ? AND external_id = ?', [$wi['id'], '9101']);
+$o2 = DB::one('SELECT * FROM orders WHERE integration_id = ? AND external_id = ?', [$wi['id'], '9102']);
+$o3 = DB::one('SELECT * FROM orders WHERE integration_id = ? AND external_id = ?', [$wi['id'], '9103']);
+check('অর্ডার এলো, অবস্থা মিলিয়ে', ($j['created'] ?? 0) === 3 && $o1['status'] === 'delivered' && $o2['status'] === 'new' && $o3['status'] === 'cancelled' && !DB::value('SELECT id FROM orders WHERE external_id = ?', ['9104']));
+check('আগে webhook-এ আসা অর্ডার ডুপ্লিকেট নয়', $j['updated'] === 1 && (int) DB::value('SELECT COUNT(*) FROM orders WHERE integration_id = ? AND external_id = ?', [$wi['id'], '9001']) === 1);
+check('তারিখ Woo-র, পণ্য SKU মিলিয়ে, পুরোনো ডেলিভারিতে স্টক আর কমবে না', str_starts_with((string) $o1['created_at'], '2026-09-01') && (int) DB::value('SELECT product_id FROM order_items WHERE order_id = ?', [$o2['id']]) === (int) $km['id'] && (int) $o1['stock_deducted'] === 1);
+check('পুরোনো অর্ডারে Telegram/শিট/পিক্সেল যায় না', (int) DB::value('SELECT COUNT(*) FROM outbox WHERE business_id = ?', [$A['bid']]) === 0 && App\Services\Events::$muted === false);
+$j = json_decode(http('POST', '/integrations/' . $wi['id'] . '/import', ['what' => 'orders', 'page' => '1', 'since' => '30'], ['Accept' => 'application/json'])->body, true);
+check('আবার চালালে নতুন অর্ডার হয় না; তারিখ-সীমা পাঠায়', $j['created'] === 0 && str_contains(end($wooCalls), 'after='));
+Settings::set($A['bid'], 'telegram_bot_token', null);
+actAs($B['uid'], $B['bid']);
+check('অন্য দোকান ইমপোর্ট চালাতে পারে না', http('POST', '/integrations/' . $wi['id'] . '/import', ['what' => 'orders'], ['Accept' => 'application/json'])->status === 404);
+HttpClient::fake(null);
+actAs($A['uid'], $A['bid']);
+
 section('সব পেজ চলে (HTTP ২০০)');
 actAs($A['uid'], $A['bid']);
-$pages = ['/', '/orders', '/orders/create', "/orders/$oid", '/fraud?phone=01755555555', '/customers', '/products', '/products/create', "/products/$pid/edit", '/courier', '/shipments', "/labels?orders=$oid", '/cod', '/cod/import', '/cod/1', '/expenses', '/reports/profit', '/activity', '/settings', '/settings?tab=couriers', '/settings?tab=sms', '/settings?tab=integrations', '/settings?tab=tracking', '/settings?tab=telegram', '/incomplete-orders', '/returns', '/users', '/profile'];
+$pages = ['/', '/orders', '/orders/create', "/orders/$oid", '/fraud?phone=01755555555', '/customers', '/products', '/products/create', "/products/$pid/edit", '/courier', '/shipments', "/labels?orders=$oid", '/cod', '/cod/import', '/cod/1', '/expenses', '/reports/profit', '/activity', '/settings', '/settings?tab=couriers', '/settings?tab=sms', '/settings?tab=integrations', '/settings?tab=tracking', '/settings?tab=telegram', '/settings?tab=gsheet', '/incomplete-orders', '/returns', '/users', '/profile'];
 $bad = [];
 foreach ($pages as $pg) {
     $r = http('GET', $pg);
