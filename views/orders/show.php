@@ -25,6 +25,21 @@ $editable = in_array($o['status'], ['new', 'confirmed', 'hold'], true);
   </div>
 </div>
 
+<?php if ($o['warning']): ?>
+  <div class="rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-sm px-4 py-3">⚠ <?= e($o['warning']) ?></div>
+<?php endif; ?>
+<?php if ($o['adv_status']): $advTone = ['pending' => 'bg-pink-50 border-pink-200 text-pink-900', 'verified' => 'bg-green-50 border-green-200 text-green-900', 'rejected' => 'bg-slate-50 border-slate-200 text-slate-700'][$o['adv_status']] ?? ''; ?>
+  <div class="rounded-lg border px-4 py-3 text-sm flex flex-wrap items-center gap-3 <?= $advTone ?>">
+    <div><b>অগ্রিম <?= money($o['adv_amount']) ?></b> · <?= e($o['adv_method'] === 'bkash' ? 'bKash' : 'Nagad') ?> · TrxID <span class="font-mono select-all"><?= e((string) $o['adv_trx']) ?></span><?= $o['adv_sender'] ? ' · পাঠিয়েছে ' . e($o['adv_sender']) : '' ?> — <?= e(App\Services\CheckoutRules::ADV_STATUSES[$o['adv_status']] ?? $o['adv_status']) ?></div>
+    <?php if (can('orders.confirm') && in_array($o['status'], ['new', 'confirmed', 'hold'], true)): ?>
+      <div class="ml-auto flex gap-2">
+        <?php if ($o['adv_status'] !== 'verified'): ?><form method="post" action="<?= e(url('orders/' . $o['id'] . '/advance')) ?>"><?= csrf_field() ?><input type="hidden" name="verified" value="1"><button class="btn btn-sm btn-primary" data-confirm="bKash/Nagad অ্যাপে TrxID মিলিয়েছেন? যাচাই করলে COD থেকে এই টাকা কমবে।">যাচাই হয়েছে</button></form><?php endif; ?>
+        <?php if ($o['adv_status'] !== 'rejected'): ?><form method="post" action="<?= e(url('orders/' . $o['id'] . '/advance')) ?>"><?= csrf_field() ?><input type="hidden" name="verified" value="0"><button class="btn btn-sm" data-confirm="এই পেমেন্ট পাওয়া যায়নি হিসেবে চিহ্নিত করবেন?">পাওয়া যায়নি</button></form><?php endif; ?>
+      </div>
+    <?php endif; ?>
+  </div>
+<?php endif; ?>
+
 <?php if ($duplicates): ?>
   <div class="rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-sm px-4 py-3">
     ⚠ একই নম্বরে আরও খোলা অর্ডার আছে:

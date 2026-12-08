@@ -37,6 +37,11 @@ final class Cache
         return count($list);
     }
 
+    public static function forget(string $key): void
+    {
+        DB::run('DELETE FROM cache WHERE ' . DB::ident('key') . ' = ?', [$key]);
+    }
+
     public static function put(string $key, mixed $value, int $seconds): void
     {
         $json = json_encode($value, JSON_UNESCAPED_UNICODE);

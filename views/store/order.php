@@ -9,9 +9,11 @@ $statusNote = [
   <?php if ($fresh && $o['status'] === 'new'): ?>
   <div class="card card-b text-center py-8">
     <div class="w-16 h-16 mx-auto rounded-full bg-green-100 text-green-700 grid place-items-center text-3xl">✓</div>
-    <h1 class="text-xl font-semibold mt-3">ধন্যবাদ, অর্ডার পেয়েছি!</h1>
+    <h1 class="text-xl font-semibold mt-3"><?= e($thanksTitle) ?></h1>
+    <p class="text-slate-600 mt-1"><?= e($thanksText) ?></p>
     <p class="text-slate-600 mt-1">অর্ডার নম্বর <b><?= e($o['invoice']) ?></b></p>
   </div>
+  <?php if ($thanksSpecial !== ''): ?><div class="card card-b bg-amber-50 border-amber-200 text-amber-900 text-sm whitespace-pre-line"><?= e($thanksSpecial) ?></div><?php endif; ?>
   <?php else: ?>
   <h1 class="text-xl font-semibold">অর্ডার <?= e($o['invoice']) ?></h1>
   <?php endif; ?>
@@ -25,7 +27,17 @@ $statusNote = [
     <div class="flex justify-between border-t border-slate-100 pt-1"><span>ডেলিভারি</span><span><?= money($o['delivery_charge']) ?></span></div>
     <div class="flex justify-between font-semibold"><span>মোট (ডেলিভারির সময় দেবেন)</span><span><?= money($o['cod_amount']) ?></span></div>
   </div>
+  <?php if ($o['adv_status']): ?>
+  <div class="card card-b text-sm"><span class="text-slate-500">অগ্রিম:</span> <?= money($o['adv_amount']) ?> · <?= e($o['adv_method'] === 'bkash' ? 'bKash' : 'Nagad') ?> · TrxID <span class="font-mono"><?= e($o['adv_trx']) ?></span> — <b><?= e(App\Services\CheckoutRules::ADV_STATUSES[$o['adv_status']] ?? $o['adv_status']) ?></b></div>
+  <?php endif; ?>
   <div class="card card-b text-sm text-slate-600">ডেলিভারি: <?= e($o['recipient_name']) ?>, <?= e($o['recipient_phone']) ?><br><?= e($o['recipient_address']) ?></div>
+  <?php if ($againUrl && $fresh): ?>
+  <div class="card card-b text-center space-y-2 border-brand">
+    <?php if ($s['store_again_title']): ?><div class="font-semibold"><?= e($s['store_again_title']) ?></div><?php endif; ?>
+    <?php if ($s['store_again_text']): ?><p class="text-sm text-slate-600"><?= e($s['store_again_text']) ?></p><?php endif; ?>
+    <a href="<?= e($againUrl . (str_contains($againUrl, '?') ? '&' : '?') . 'again=' . rawurlencode((string) $o['public_token'])) ?>" class="btn btn-brand w-full"><?= e($s['store_again_button'] ?: 'আরেকটি অর্ডার করুন') ?></a>
+  </div>
+  <?php endif; ?>
   <a href="<?= e($link('/')) ?>" class="btn w-full">আরও কেনাকাটা করুন</a>
 </div>
 <?php if ($fresh): ?><script>window.__purchase=<?= json_encode(['id' => $o['invoice'], 'event_id' => 'dnjit-' . $o['id'] . '-placed', 'value' => (float) $o['total'], 'items' => array_map(fn($i) => ['name' => $i['name'], 'qty' => (int) $i['qty'], 'price' => (float) $i['price']], $items)], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;</script><?php endif; ?>

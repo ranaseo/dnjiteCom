@@ -87,7 +87,26 @@ $metaDescription = $metaDescription ?? $s['store_tagline'];
   </div>
   <div class="text-center text-xs text-slate-400 pb-6">© <?= bn(date('Y')) ?> <?= e($b['name']) ?></div>
 </footer>
-<?php if ($wa !== ''): ?>
+<?php $faq = App\Services\StoreService::chatFaq($s); $chatOn = $s['store_chat_on'] === '1'; ?>
+<?php if ($chatOn): $msgr = $s['store_chat_messenger']; $tel = preg_replace('/[^\d+]/', '', $s['store_phone']); ?>
+<div class="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-3" data-chat>
+  <div class="hidden w-80 max-w-[calc(100vw-2.5rem)] rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden" data-chat-panel role="dialog" aria-label="চ্যাট">
+    <div class="bg-brand text-white px-4 py-3 flex items-center justify-between"><div class="font-semibold"><?= e($s['store_chat_title'] ?: 'কীভাবে সাহায্য করতে পারি?') ?></div><button type="button" class="text-white/80 text-xl leading-none" data-chat-close aria-label="বন্ধ">×</button></div>
+    <div class="p-3 space-y-2 max-h-72 overflow-y-auto text-sm" data-chat-log>
+      <div class="bg-slate-100 rounded-xl rounded-tl-sm px-3 py-2 w-fit max-w-[85%]">আসসালামু আলাইকুম! নিচের কোনো প্রশ্ন বাছুন বা সরাসরি যোগাযোগ করুন।</div>
+    </div>
+    <?php if ($faq): ?><div class="px-3 pb-2 flex flex-wrap gap-1.5" data-chat-qs><?php foreach ($faq as $i => $f): ?><button type="button" class="text-xs border border-brand text-brand rounded-full px-2.5 py-1" data-chat-q="<?= $i ?>"><?= e($f['q']) ?></button><?php endforeach; ?></div><script type="application/json" data-chat-faq><?= json_encode($faq, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script><?php endif; ?>
+    <div class="border-t border-slate-100 p-3 grid gap-2">
+      <?php if ($wa !== ''): ?><a class="btn w-full !bg-green-600 !text-white !border-green-600" target="_blank" rel="noopener" href="https://wa.me/<?= e($wa) ?><?= $s['store_chat_message'] ? '?text=' . rawurlencode($s['store_chat_message']) : '' ?>">WhatsApp-এ কথা বলুন</a><?php endif; ?>
+      <?php if ($msgr !== ''): ?><a class="btn w-full !bg-sky-600 !text-white !border-sky-600" target="_blank" rel="noopener" href="https://m.me/<?= e(rawurlencode($msgr)) ?>">Messenger-এ লিখুন</a><?php endif; ?>
+      <?php if ($s['store_chat_call'] === '1' && $tel !== ''): ?><a class="btn w-full" href="tel:<?= e($tel) ?>">📞 কল করুন <?= e($s['store_phone']) ?></a><?php endif; ?>
+    </div>
+  </div>
+  <button type="button" class="h-14 px-5 rounded-full bg-brand text-white shadow-lg flex items-center gap-2 font-medium" data-chat-toggle aria-expanded="false">
+    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M8 10h8M8 14h5M21 12a9 9 0 01-13.3 7.9L3 21l1.1-4.7A9 9 0 1121 12z"/></svg> চ্যাট করুন
+  </button>
+</div>
+<?php elseif ($wa !== ''): ?>
 <a href="https://wa.me/<?= e($wa) ?>" target="_blank" rel="noopener" class="fixed bottom-5 right-5 z-40 w-14 h-14 rounded-full bg-green-600 text-white grid place-items-center shadow-lg" aria-label="WhatsApp">
   <svg class="w-7 h-7" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>
 </a>

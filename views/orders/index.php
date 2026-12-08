@@ -56,7 +56,9 @@ $all = array_sum($counts);
         <tr>
           <td><input type="checkbox" name="ids[]" value="<?= (int) $o['id'] ?>" class="rowCheck" aria-label="বাছাই <?= e($o['invoice']) ?>"></td>
           <td class="whitespace-nowrap"><a href="<?= e(url('orders/' . $o['id'])) ?>" class="font-medium"><?= e($o['invoice']) ?></a>
-            <div class="text-xs text-slate-500"><?= e(OrderService::SOURCES[$o['source']] ?? $o['source']) ?></div></td>
+            <div class="text-xs text-slate-500"><?= e(OrderService::SOURCES[$o['source']] ?? $o['source']) ?></div>
+            <?php if ($o['adv_status'] === 'pending'): ?><span class="badge bg-pink-100 text-pink-800" title="TrxID <?= e((string) $o['adv_trx']) ?>">অগ্রিম যাচাই বাকি</span><?php elseif ($o['adv_status'] === 'verified'): ?><span class="badge bg-green-100 text-green-800">অগ্রিম ✓</span><?php endif; ?>
+            <?php if ($o['warning']): ?><span class="badge bg-amber-100 text-amber-800" title="<?= e($o['warning']) ?>">⚠ আবার অর্ডার</span><?php endif; ?></td>
           <td><?= e($o['recipient_name']) ?> <?php if ((int) $o['is_blocked'] === 1): ?><span class="badge bg-rose-600 text-white">ব্লকড</span><?php endif; ?>
             <div class="text-xs text-slate-500 num"><a href="<?= e(url('fraud', ['phone' => $o['recipient_phone']])) ?>" class="text-slate-500" title="ফ্রড চেক"><?= e($o['recipient_phone']) ?></a></div></td>
           <td class="text-slate-600 max-w-64"><div class="line-clamp-2"><?= e($o['recipient_address']) ?></div></td>

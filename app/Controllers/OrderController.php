@@ -114,6 +114,16 @@ final class OrderController
         redirect($req->str('after') === 'new' ? '/orders/create' : "/orders/$id");
     }
 
+    /** bKash/Nagad অগ্রিম যাচাই বা বাতিল */
+    public function advance(Request $req, string $id): never
+    {
+        $o = $this->find((int) $id);
+        $ok = $req->str('verified') === '1';
+        \App\Services\CheckoutRules::setAdvance($o, $ok);
+        flash('success', $ok ? 'অগ্রিম যাচাই হয়েছে — COD থেকে কমানো হলো' : 'অগ্রিম "পাওয়া যায়নি" হিসেবে চিহ্নিত — পুরো টাকা COD');
+        redirect('/orders/' . $o['id']);
+    }
+
     public function show(Request $req, string $id): string
     {
         $order = $this->find((int) $id);

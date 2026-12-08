@@ -8,6 +8,8 @@ use App\Core\HttpError;
 use App\Core\Request;
 use App\Core\Response;
 use App\Services\Activity;
+use App\Services\CheckoutRules;
+use App\Services\Phone;
 use App\Services\DomainService;
 use App\Services\Settings;
 use App\Services\Storage;
@@ -19,10 +21,18 @@ final class StoreAdminController
     /** সেকশন => সেভ হওয়া কী */
     private const SECTIONS = [
         'look' => ['store_tagline', 'store_logo', 'store_favicon', 'store_color', 'store_announcement', 'store_home_title', 'store_footer_text'],
-        'delivery' => ['store_delivery_inside', 'store_delivery_outside', 'store_delivery_inside_label', 'store_delivery_outside_label', 'store_free_delivery_over', 'store_block_out_of_stock', 'store_checkout_note'],
+        'delivery' => ['store_delivery_mode', 'store_delivery_flat', 'store_ask_district', 'store_inside_district', 'store_inside_thanas', 'store_delivery_inside', 'store_delivery_outside', 'store_delivery_inside_label', 'store_delivery_outside_label', 'store_free_delivery_over', 'store_block_out_of_stock', 'store_checkout_note', 'store_delivery_notice', 'store_return_policy'],
+        'protect' => ['store_dup_block', 'store_dup_hours', 'store_dup_ip', 'store_ip_hourly', 'store_min_fill'],
+        'fields' => ['store_note_mode', 'store_note_label'],
+        'thanks' => ['store_thanks_title', 'store_thanks_text', 'store_thanks_special', 'store_again_on', 'store_again_title', 'store_again_text', 'store_again_button', 'store_again_url'],
+        'advance' => ['store_adv_mode', 'store_adv_fixed', 'store_adv_scope', 'store_bkash', 'store_nagad', 'store_adv_note'],
+        'chat' => ['store_chat_on', 'store_chat_title', 'store_chat_messenger', 'store_chat_call', 'store_chat_message'],
         'contact' => ['store_phone', 'store_whatsapp', 'store_email', 'store_address', 'store_facebook', 'store_instagram', 'store_youtube', 'store_tiktok'],
         'seo' => ['store_seo_title', 'store_seo_description'],
     ];
+
+    private const CHECKBOXES = ['store_block_out_of_stock', 'store_ask_district', 'store_dup_block', 'store_dup_ip', 'store_again_on', 'store_chat_on', 'store_chat_call'];
+    private const LONG = ['store_footer_text', 'store_seo_description', 'store_inside_thanas', 'store_return_policy', 'store_thanks_special', 'store_adv_note'];
 
     private function business(): array
     {
@@ -79,24 +89,103 @@ final class StoreAdminController
             redirect('/store', ['tab' => 'look']);
         }
         $keys = self::SECTIONS[$section] ?? throw new HttpError(404);
+        $vals = [];
         foreach ($keys as $k) {
-            $v = $k === 'store_block_out_of_stock' ? ($req->str($k) === '1' ? '1' : '0') : mb_substr($req->str($k), 0, $k === 'store_footer_text' || $k === 'store_seo_description' ? 500 : 250);
-            $v = $this->clean($k, $v);
+            $raw = in_array($k, self::LONG, true) ? (string) ($req->post[$k] ?? '') : $req->str($k);
+            $v = in_array($k, self::CHECKBOXES, true) ? ($req->str($k) === '1' ? '1' : '0') : mb_substr(trim($raw), 0, in_array($k, self::LONG, true) ? 4000 : 250);
+            $vals[$k] = $this->clean($k, $v);
+        }
+        if ($section === 'fields') {
+            $vals['store_custom_fields'] = json_encode($this->customFieldsInput($req), JSON_UNESCAPED_UNICODE);
+        }
+        if ($section === 'chat') {
+            $faq = [];
+            foreach ((array) ($req->post['faq_q'] ?? []) as $i => $q) {
+                $q = trim((string) $q);
+                $a = trim((string) ($req->post['faq_a'][$i] ?? ''));
+                if ($q !== '' && $a !== '' && count($faq) < 15) {
+                    $faq[] = ['q' => mb_substr($q, 0, 80), 'a' => mb_substr($a, 0, 600)];
+                }
+            }
+            $vals['store_chat_faq'] = json_encode($faq, JSON_UNESCAPED_UNICODE);
+        }
+        if ($section === 'advance' && $vals['store_adv_mode'] !== 'off' && $vals['store_bkash'] === '' && $vals['store_nagad'] === '') {
+            throw new \InvalidArgumentException('অগ্রিম চালু করতে অন্তত একটা bKash বা Nagad নম্বর দিন');
+        }
+        foreach ($vals as $k => $v) {
             Settings::set(bid(), $k, $v);
         }
+        Activity::log('store.settings', 'business', bid(), ['section' => $section]);
         flash('success', 'সেভ হয়েছে');
-        redirect('/store', ['tab' => $section === 'look' ? 'look' : $section]);
+        redirect('/store', ['tab' => $section]);
+    }
+
+    /** @return array<int,array{label:string,type:string,options:string,required:bool}> */
+    private function customFieldsInput(Request $req): array
+    {
+        $out = [];
+        foreach ((array) ($req->post['cf_label'] ?? []) as $i => $label) {
+            $label = trim((string) $label);
+            if ($label === '' || count($out) >= 8) {
+                continue;
+            }
+            $type = (string) ($req->post['cf_type'][$i] ?? 'text');
+            $out[] = [
+                'label' => mb_substr($label, 0, 60),
+                'type' => in_array($type, ['text', 'number', 'select'], true) ? $type : 'text',
+                'options' => mb_substr(trim((string) ($req->post['cf_options'][$i] ?? '')), 0, 500),
+                'required' => ($req->post['cf_required'][$i] ?? '') === '1',
+            ];
+        }
+        return $out;
     }
 
     private function clean(string $k, string $v): string
     {
+        $enums = [
+            'store_delivery_mode' => ['zones', 'flat'], 'store_note_mode' => ['optional', 'required', 'hidden'],
+            'store_adv_mode' => array_keys(CheckoutRules::ADV_MODES), 'store_adv_scope' => ['all', 'outside'],
+        ];
+        if (isset($enums[$k])) {
+            return in_array($v, $enums[$k], true) ? $v : $enums[$k][0];
+        }
+        $ints = ['store_dup_hours' => [0, 720], 'store_ip_hourly' => [0, 1000], 'store_min_fill' => [0, 120]];
+        if (isset($ints[$k])) {
+            $n = en_digits($v);
+            if ($n !== '' && (!ctype_digit($n) || (int) $n < $ints[$k][0] || (int) $n > $ints[$k][1])) {
+                throw new \InvalidArgumentException(sprintf('সংখ্যা %d থেকে %d-এর মধ্যে দিন', $ints[$k][0], $ints[$k][1]));
+            }
+            return (string) (int) $n;
+        }
+        if ($k === 'store_inside_district' && !isset(StoreService::geo()[$v])) {
+            throw new \InvalidArgumentException('জেলা তালিকা থেকে বাছাই করুন');
+        }
+        if ($k === 'store_inside_thanas') {
+            $lines = array_values(array_unique(array_filter(array_map('trim', preg_split('/\R/', $v) ?: []))));
+            return implode("\n", array_slice($lines, 0, 200));
+        }
+        if (in_array($k, ['store_bkash', 'store_nagad'], true) && $v !== '') {
+            return Phone::normalize($v) ?? throw new \InvalidArgumentException('bKash/Nagad নম্বর ০১ দিয়ে ১১ অঙ্কে দিন');
+        }
+        if ($k === 'store_chat_messenger' && $v !== '') {
+            // facebook.com/yourpage বা m.me/yourpage বা শুধু yourpage
+            $u = preg_replace('#^(https?://)?(www\.|m\.)?(facebook\.com|fb\.com|m\.me)/#i', '', $v) ?? '';
+            $u = trim(explode('?', $u)[0], '/');
+            if (!preg_match('/^[A-Za-z0-9.\-]{3,80}$/', $u)) {
+                throw new \InvalidArgumentException('Facebook পেজের লিংক বা username ঠিক নেই');
+            }
+            return $u;
+        }
+        if ($k === 'store_again_url' && $v !== '' && !preg_match('#^https://#', $v)) {
+            throw new \InvalidArgumentException('লিংক https:// দিয়ে দিন');
+        }
         if ($k === 'store_color') {
             if (!preg_match('/^#[0-9a-fA-F]{6}$/', $v)) {
                 throw new \InvalidArgumentException('রঙ #047857-এর মতো করে দিন');
             }
             return strtolower($v);
         }
-        if (in_array($k, ['store_delivery_inside', 'store_delivery_outside', 'store_free_delivery_over'], true)) {
+        if (in_array($k, ['store_delivery_inside', 'store_delivery_outside', 'store_free_delivery_over', 'store_delivery_flat', 'store_adv_fixed'], true)) {
             $n = str_replace([',', '৳', ' '], '', en_digits($v));
             if ($n === '') {
                 return '0';

@@ -178,10 +178,20 @@ return [
             'stock_deducted' => 'bool|default:0',
             // গ্রাহকের "অর্ডার সফল/ট্র্যাক" পেজের গোপন লিংক
             'public_token' => 'string:40|null',
+            // অনলাইন অর্ডারের ডিভাইস/IP (একই জায়গা থেকে বারবার অর্ডার ধরতে) আর সতর্কবার্তা
+            'device_id' => 'string:40|null',
+            'ip' => 'string:45|null',
+            'warning' => 'string:255|null',
+            // bKash/Nagad অগ্রিম — যাচাই হলে advance_paid-এ যায়
+            'adv_method' => 'string:10|null',
+            'adv_sender' => 'string:20|null',
+            'adv_trx' => 'string:40|null',
+            'adv_amount' => 'money|default:0',
+            'adv_status' => 'string:12|null',
             'created_at' => 'datetime|null',
             'updated_at' => 'datetime|null',
         ],
-        'indexes' => [['business_id,invoice', true], ['business_id,status', false], ['recipient_phone', false], ['business_id,external_id', false], ['integration_id,external_id', true], ['public_token', true]],
+        'indexes' => [['business_id,invoice', true], ['business_id,status', false], ['recipient_phone', false], ['business_id,external_id', false], ['integration_id,external_id', true], ['public_token', true], ['business_id,device_id', false], ['business_id,ip', false], ['business_id,adv_trx', false]],
     ],
     'order_items' => [
         'columns' => [

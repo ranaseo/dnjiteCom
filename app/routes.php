@@ -59,6 +59,7 @@ $r->group(['auth', 'csrf'], function ($r) {
     $r->get('/orders/{id}/edit', [OrderController::class, 'edit'], ['perm:orders.edit']);
     $r->post('/orders/{id}', [OrderController::class, 'update'], ['perm:orders.edit']);
     $r->post('/orders/{id}/status', [OrderController::class, 'status'], ['perm:orders.confirm']);
+    $r->post('/orders/{id}/advance', [OrderController::class, 'advance'], ['perm:orders.confirm']);
     $r->get('/incomplete-orders', [IncompleteController::class, 'index'], ['perm:orders.edit']);
     $r->post('/incomplete-orders/{id}/convert', [IncompleteController::class, 'convert'], ['perm:orders.edit']);
     $r->post('/incomplete-orders/{id}/dismiss', [IncompleteController::class, 'dismiss'], ['perm:orders.edit']);

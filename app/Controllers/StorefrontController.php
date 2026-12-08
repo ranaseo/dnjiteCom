@@ -8,6 +8,7 @@ use App\Core\HttpError;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\View;
+use App\Services\CheckoutRules;
 use App\Services\OrderService;
 use App\Services\Phone;
 use App\Services\Settings;
@@ -150,11 +151,14 @@ final class StorefrontController
     public function checkoutForm(array $errors = [], array $old = [], int $status = 200): Response
     {
         $t = time();
+        $geo = StoreService::geo();
         return $this->render('checkout', [
             'title' => 'অর্ডার করুন · ' . $this->b['name'],
             'errors' => $errors, 'old' => $old,
             'formT' => $t, 'formSig' => self::formSig($this->bid, $t),
             'collectUrl' => url('collect/' . StoreService::publicKey($this->bid)),
+            'fields' => StoreService::customFields($this->s),
+            'districts' => array_map(fn($d) => $d['thanas'], $geo),
         ], $status);
     }
 
@@ -166,7 +170,14 @@ final class StorefrontController
     public function checkout(): Response
     {
         $r = $this->req;
-        $old = ['name' => $r->str('name'), 'phone' => $r->str('phone'), 'address' => $r->str('address'), 'area' => $r->str('area'), 'note' => $r->str('note')];
+        $s = $this->s;
+        $fields = StoreService::customFields($s);
+        $old = ['name' => $r->str('name'), 'phone' => $r->str('phone'), 'address' => $r->str('address'), 'area' => $r->str('area'), 'note' => $r->str('note'),
+            'district' => $r->str('district'), 'thana' => $r->str('thana'), 'adv_method' => $r->str('adv_method'), 'adv_sender' => $r->str('adv_sender'),
+            'adv_trx' => strtoupper(preg_replace('/\s+/', '', $r->str('adv_trx')) ?? ''), 'again' => $r->str('again')];
+        foreach ($fields as $f) {
+            $old[$f['key']] = $r->str($f['key']);
+        }
         // বট আটকানো: লুকানো ঘর পূরণ, ফর্মের সই ভুল/পুরোনো, অন্য সাইট থেকে পোস্ট
         $t = $r->int('t');
         $origin = (string) ($r->header('origin') ?? $r->header('referer') ?? '');
@@ -175,6 +186,8 @@ final class StorefrontController
             return $this->checkoutForm(['পেজটা পুরোনো হয়ে গেছে — আবার চেষ্টা করুন।'], $old, 419);
         }
         $ip = trim(explode(',', (string) ($r->header('x-forwarded-for') ?? ($_SERVER['REMOTE_ADDR'] ?? '')))[0]);
+        $device = preg_replace('/[^A-Za-z0-9_-]/', '', $r->str('device')) ?? '';
+        $device = strlen($device) >= 8 ? substr($device, 0, 40) : '';
 
         $errors = [];
         $phone = Phone::normalize($old['phone']);
@@ -184,11 +197,31 @@ final class StorefrontController
         if (!$phone) {
             $errors[] = 'সঠিক মোবাইল নম্বর দিন (০১ দিয়ে ১১ অঙ্ক)';
         }
-        if (mb_strlen($old['address']) < 10) {
-            $errors[] = 'পুরো ঠিকানা লিখুন (বাসা, রোড, এলাকা, থানা, জেলা)';
+        if (mb_strlen($old['address']) < ($s['store_ask_district'] === '1' && $s['store_delivery_mode'] !== 'flat' ? 5 : 10)) {
+            $errors[] = 'পুরো ঠিকানা লিখুন (বাসা, রোড, এলাকা)';
         }
-        if (!in_array($old['area'], ['inside', 'outside'], true)) {
+        $geo = StoreService::geo();
+        $askDistrict = $s['store_ask_district'] === '1' && $s['store_delivery_mode'] !== 'flat';
+        if ($askDistrict && (!isset($geo[$old['district']]) || !in_array($old['thana'], $geo[$old['district']]['thanas'], true))) {
+            $errors[] = 'জেলা আর থানা বাছাই করুন';
+        }
+        $area = CheckoutRules::area($s, $askDistrict ? $old['district'] : '', $old['thana'], $old['area']);
+        if ($area === null && !$errors) {
             $errors[] = 'ডেলিভারি এলাকা বাছাই করুন';
+        }
+        if ($s['store_note_mode'] === 'required' && trim($old['note']) === '') {
+            $errors[] = ($s['store_note_label'] ?: 'নোট') . ' লিখুন';
+        }
+        $extra = [];
+        foreach ($fields as $f) {
+            $v = trim($old[$f['key']]);
+            if ($f['required'] && $v === '') {
+                $errors[] = $f['label'] . ' লিখুন';
+            } elseif ($v !== '' && $f['type'] === 'select' && !in_array($v, $f['options'], true)) {
+                $errors[] = $f['label'] . ' তালিকা থেকে বাছাই করুন';
+            } elseif ($v !== '') {
+                $extra[] = $f['label'] . ': ' . mb_substr($v, 0, 200);
+            }
         }
         $qty = [];
         foreach ((array) ($r->post['items'] ?? []) as $pid => $q) {
@@ -207,7 +240,7 @@ final class StorefrontController
             $rows = DB::all('SELECT ' . self::PRODUCT_COLS . ' FROM products p WHERE ' . $this->publishedWhere() . ' AND p.id IN (' . implode(',', array_fill(0, count($qty), '?')) . ')', array_merge([$this->bid], array_keys($qty)));
             foreach ($rows as $p) {
                 $n = $qty[(int) $p['id']];
-                if ($this->s['store_block_out_of_stock'] === '1' && (int) $p['stock'] < $n) {
+                if ($s['store_block_out_of_stock'] === '1' && (int) $p['stock'] < $n) {
                     $errors[] = sprintf('"%s" স্টকে %dটা আছে', $p['name'], max(0, (int) $p['stock']));
                     continue;
                 }
@@ -218,30 +251,61 @@ final class StorefrontController
                 $errors[] = 'কার্টের পণ্যগুলো আর পাওয়া যাচ্ছে না';
             }
         }
+        $delivery = $area ? CheckoutRules::deliveryCharge($s, $area, $subtotal) : 0.0;
+        $advance = $area ? CheckoutRules::advanceAmount($s, $area, $subtotal, $delivery) : 0.0;
+        if ($advance > 0 && !$errors) {
+            $methods = array_filter(['bkash' => $s['store_bkash'], 'nagad' => $s['store_nagad']]);
+            if (!isset($methods[$old['adv_method']])) {
+                $errors[] = 'অগ্রিম কীভাবে পাঠিয়েছেন (bKash/Nagad) বাছাই করুন';
+            } elseif (!CheckoutRules::validTrx($old['adv_trx'])) {
+                $errors[] = 'পেমেন্টের Transaction ID (TrxID) ঠিকমতো লিখুন — ৮–১২ অক্ষর/সংখ্যা';
+            } elseif (DB::value('SELECT id FROM orders WHERE business_id = ? AND adv_trx = ?', [$this->bid, $old['adv_trx']])) {
+                $errors[] = 'এই TrxID দিয়ে আগেই একটা অর্ডার হয়েছে';
+            }
+        }
         if ($errors) {
             return $this->checkoutForm($errors, $old, 422);
         }
-        // এক আইপি থেকে ১০ মিনিটে ৫টার বেশি অর্ডার = সন্দেহজনক
-        if ($ip !== '' && \App\Core\Cache::hit('store_order_ip:' . $this->bid . ':' . $ip, 600) > 5) {
-            $errors[] = 'অনেকগুলো অর্ডার একসাথে হয়েছে — একটু পরে চেষ্টা করুন বা ফোন করুন';
-        }
-        if ($errors) {
-            return $this->checkoutForm($errors, $old, 422);
+        $guard = CheckoutRules::protect($this->bid, $s, $phone, $device, $ip, $t, $old['again']);
+        if ($guard['block']) {
+            return $this->checkoutForm([$guard['block']], $old, 429);
         }
 
-        $free = (float) $this->s['store_free_delivery_over'];
-        $delivery = $free > 0 && $subtotal >= $free ? 0.0 : (float) ($old['area'] === 'inside' ? $this->s['store_delivery_inside'] : $this->s['store_delivery_outside']);
-        $areaLabel = $old['area'] === 'inside' ? $this->s['store_delivery_inside_label'] : $this->s['store_delivery_outside_label'];
+        $address = $old['address'];
+        if ($askDistrict && $area !== null) {
+            $address = trim($address, " ,") . ', ' . $old['thana'] . ', ' . $old['district'];
+        }
+        $noteLines = ['অনলাইন স্টোর · ' . CheckoutRules::areaLabel($s, $area)];
+        if ($old['note'] !== '' && $s['store_note_mode'] !== 'hidden') {
+            $noteLines[] = ($s['store_note_label'] ?: 'নোট') . ': ' . mb_substr($old['note'], 0, 500);
+        }
+        array_push($noteLines, ...$extra);
+        if ($advance > 0) {
+            $noteLines[] = sprintf('অগ্রিম %s: %s TrxID %s (যাচাই বাকি)', money($advance), $old['adv_method'] === 'bkash' ? 'bKash' : 'Nagad', $old['adv_trx']);
+        }
         $orderId = OrderService::create($this->bid, [
             'recipient_name' => mb_substr($old['name'], 0, 120),
             'recipient_phone' => $phone,
-            'recipient_address' => mb_substr($old['address'], 0, 500),
+            'recipient_address' => mb_substr($address, 0, 500),
             'delivery_charge' => $delivery,
-            'note' => trim('অনলাইন স্টোর · ' . $areaLabel . ($old['note'] !== '' ? "\n" . mb_substr($old['note'], 0, 500) : '')),
+            'note' => implode("\n", $noteLines),
         ], $items, 'website');
         $token = random_token(18);
-        DB::update('orders', ['public_token' => $token], ['id' => $orderId]);
+        DB::update('orders', [
+            'public_token' => $token, 'device_id' => $device ?: null, 'ip' => $ip !== '' ? substr($ip, 0, 45) : null,
+            'warning' => $guard['warning'] ? mb_substr($guard['warning'], 0, 255) : null,
+            'adv_method' => $advance > 0 ? $old['adv_method'] : null, 'adv_trx' => $advance > 0 ? $old['adv_trx'] : null,
+            'adv_sender' => $advance > 0 ? (Phone::normalize($old['adv_sender']) ?? null) : null,
+            'adv_amount' => $advance, 'adv_status' => $advance > 0 ? 'pending' : null,
+        ], ['id' => $orderId]);
         return new Response('', 303, ['Location' => $this->link('order/' . $token)]);
+    }
+
+    /** থ্যাংক ইউ পেজের "আরেকটি অর্ডার" — আগের নাম/ঠিকানা আগে থেকে বসাতে (৭ দিনের মধ্যে) */
+    public function againJson(): Response
+    {
+        $o = DB::one('SELECT recipient_name, recipient_phone, recipient_address FROM orders WHERE business_id = ? AND public_token = ? AND created_at >= ?', [$this->bid, $this->req->str('token'), date('Y-m-d H:i:s', time() - 7 * 86400)]);
+        return Response::json($o ? ['ok' => true, 'name' => $o['recipient_name'], 'phone' => $o['recipient_phone']] : ['ok' => false]);
     }
 
     public function orderPlaced(string $token): Response
@@ -249,7 +313,17 @@ final class StorefrontController
         $o = DB::one('SELECT * FROM orders WHERE business_id = ? AND public_token = ?', [$this->bid, $token]) ?? throw new HttpError(404);
         $items = DB::all('SELECT name, qty, price FROM order_items WHERE order_id = ?', [$o['id']]);
         $ship = DB::one("SELECT courier, tracking_code, consignment_id FROM shipments WHERE order_id = ? AND status <> 'cancelled' ORDER BY id DESC LIMIT 1", [$o['id']]);
-        return $this->render('order', ['title' => 'অর্ডার ' . $o['invoice'], 'o' => $o, 'items' => $items, 'ship' => $ship, 'fresh' => $this->req->str('new') === '1' || (time() - strtotime((string) $o['created_at'])) < 600]);
+        $first = explode(' ', trim((string) $o['recipient_name']))[0] ?? '';
+        $vars = ['{name}' => $first, '{full_name}' => (string) $o['recipient_name'], '{order_no}' => (string) $o['invoice'], '{total}' => money($o['total'])];
+        $fill = fn(string $t) => strtr($t, $vars);
+        return $this->render('order', [
+            'title' => 'অর্ডার ' . $o['invoice'], 'o' => $o, 'items' => $items, 'ship' => $ship,
+            'fresh' => $this->req->str('new') === '1' || (time() - strtotime((string) $o['created_at'])) < 600,
+            'thanksTitle' => $fill($this->s['store_thanks_title'] ?: 'ধন্যবাদ, {name}!'),
+            'thanksText' => $fill($this->s['store_thanks_text'] ?: 'আপনার অর্ডারটি সফলভাবে গ্রহণ করা হয়েছে।'),
+            'thanksSpecial' => $fill($this->s['store_thanks_special']),
+            'againUrl' => $this->s['store_again_on'] === '1' ? (preg_match('#^https?://#', $this->s['store_again_url']) ? $this->s['store_again_url'] : $this->link('/')) : null,
+        ]);
     }
 
     /** ফোন নম্বর + ইনভয়েস দিয়ে অর্ডারের অবস্থা */

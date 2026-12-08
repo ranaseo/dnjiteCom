@@ -75,6 +75,7 @@ final class Storefront
                 $get && $p === '/sitemap.xml' => $c->sitemap(),
                 $get && $p === '/robots.txt' => $c->robots(),
                 $get && $p === '/api/products' => $c->productsJson(),
+                $get && $p === '/api/again' => $c->againJson(),
                 $get && (bool) preg_match('#^/p/([^/]+)$#', $p, $m) => $c->product(rawurldecode($m[1])),
                 $get && (bool) preg_match('#^/c/([^/]+)$#', $p, $m) => $c->category(rawurldecode($m[1])),
                 $get && (bool) preg_match('#^/page/([^/]+)$#', $p, $m) => $c->page(rawurldecode($m[1])),

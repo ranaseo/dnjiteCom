@@ -156,24 +156,78 @@
     renderCart();
   }
 
+  // ---- ডিভাইস চেনার আইডি (একই ফোন/ব্রাউজার থেকে বারবার অর্ডার ধরতে)
+  function deviceId() {
+    var k = 'dnjit_dev', v;
+    try { v = localStorage.getItem(k); if (!v) { v = Date.now().toString(36) + Math.random().toString(36).slice(2, 12); localStorage.setItem(k, v); } } catch (e) { v = ''; }
+    return v;
+  }
+  // থ্যাংক ইউ পেজের "আরেকটি অর্ডার" — টোকেন মনে রাখি
+  (function () {
+    var m = location.search.match(/[?&]again=([A-Za-z0-9_-]{16,40})/);
+    if (m) { try { sessionStorage.setItem('dnjit_again', m[1]); } catch (e) { /* */ } }
+  })();
+
   // ---- চেকআউট
   var form = document.querySelector('[data-checkout]');
   if (form) {
+    var cfgEl = form.querySelector('[data-checkout-config]');
+    var cfg = cfgEl ? JSON.parse(cfgEl.textContent) : { mode: 'radio', inside: 0, outside: 0, flat: 0, freeOver: 0 };
+    var geoEl = form.querySelector('[data-geo]'), geo = geoEl ? JSON.parse(geoEl.textContent) : null;
     var lines = [], subtotal = 0;
     var itemsBox = form.querySelector('[data-co-items]');
     var submit = form.querySelector('[data-co-submit]');
-    function delivery() {
-      var area = form.querySelector('input[name="area"]:checked');
-      var free = parseFloat(form.getAttribute('data-free-over')) || 0;
-      if (!area) return null;
-      if (free > 0 && subtotal >= free) return 0;
-      return parseFloat(form.getAttribute(area.value === 'inside' ? 'data-inside' : 'data-outside')) || 0;
+    var dev = form.querySelector('[data-device]'); if (dev) dev.value = deviceId();
+    var againEl = form.querySelector('[data-again]');
+    var againTok = ''; try { againTok = sessionStorage.getItem('dnjit_again') || ''; } catch (e) { /* */ }
+    if (againEl && !againEl.value && againTok) {
+      againEl.value = againTok;
+      fetch(BASE + '/api/again?token=' + encodeURIComponent(againTok)).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j.ok) return;
+        var n = form.querySelector('[name=name]'), p = form.querySelector('[name=phone]');
+        if (n && !n.value) n.value = j.name; if (p && !p.value) p.value = j.phone;
+      }).catch(function () { /* */ });
+    }
+    var dSel = form.querySelector('[data-district]'), tSel = form.querySelector('[data-thana]');
+    function fillThanas() {
+      if (!dSel || !tSel || !geo) return;
+      var list = geo[dSel.value] || [], want = tSel.getAttribute('data-selected') || tSel.value;
+      tSel.innerHTML = '<option value="">' + (dSel.value ? 'থানা বাছাই করুন' : 'আগে জেলা বাছাই করুন') + '</option>' + list.map(function (t) { return '<option' + (t === want ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
+      tSel.removeAttribute('data-selected');
+    }
+    fillThanas();
+    function area() {
+      if (cfg.mode === 'flat') return 'flat';
+      if (cfg.mode === 'district') {
+        if (!dSel || !dSel.value || !tSel.value) return null;
+        return dSel.value === cfg.insideDistrict && cfg.insideThanas.indexOf(tSel.value) >= 0 ? 'inside' : 'outside';
+      }
+      var r = form.querySelector('input[name="area"]:checked');
+      return r ? r.value : null;
+    }
+    function delivery(a) {
+      if (!a) return null;
+      if (cfg.freeOver > 0 && subtotal >= cfg.freeOver) return 0;
+      return a === 'inside' ? cfg.inside : (a === 'outside' ? cfg.outside : cfg.flat);
+    }
+    function advance(a, d) {
+      if (!cfg.adv || !a || d === null) return 0;
+      if (cfg.adv.scope === 'outside' && a === 'inside') return 0;
+      var t = subtotal + d;
+      return cfg.adv.mode === 'delivery' ? d : (cfg.adv.mode === 'full' ? t : Math.min(cfg.adv.fixed, t));
     }
     function totals() {
-      var d = delivery();
+      var a = area(), d = delivery(a), adv = advance(a, d);
       form.querySelector('[data-co-subtotal]').textContent = money(subtotal);
-      form.querySelector('[data-co-delivery]').textContent = d === null ? 'এলাকা বাছাই করুন' : (d === 0 ? 'ফ্রি' : money(d));
+      form.querySelector('[data-co-delivery]').textContent = d === null ? (cfg.mode === 'district' ? 'জেলা/থানা বাছাই করুন' : 'এলাকা বাছাই করুন') : (d === 0 ? 'ফ্রি' : money(d));
       form.querySelector('[data-co-total]').textContent = money(subtotal + (d || 0));
+      var box = form.querySelector('[data-adv-box]'), row = form.querySelector('[data-co-adv-row]');
+      if (box) {
+        box.classList.toggle('hidden', !(adv > 0));
+        box.querySelector('[data-adv-amount]').textContent = money(adv);
+        box.querySelectorAll('input[name=adv_method],input[name=adv_trx]').forEach(function (i) { i.required = adv > 0; });
+      }
+      if (row) { row.classList.toggle('hidden', !(adv > 0)); form.querySelector('[data-co-adv]').textContent = money(adv); }
     }
     fetchCart(function (products, c) {
       if (!products || !products.length) {
@@ -191,7 +245,10 @@
       totals();
       track('begin_checkout', { ids: lines.map(function (l) { return l.id; }), value: subtotal, items: lines });
     });
-    form.addEventListener('change', function (e) { if (e.target.name === 'area') totals(); });
+    form.addEventListener('change', function (e) {
+      if (e.target === dSel) fillThanas();
+      if (e.target.name === 'area' || e.target === dSel || e.target === tSel) totals();
+    });
     form.addEventListener('submit', function () { submit.disabled = true; submit.textContent = 'পাঠানো হচ্ছে…'; });
 
     // অসম্পূর্ণ অর্ডার: ফোন নম্বর পূর্ণ হলে প্যানেলে যায়
@@ -201,7 +258,8 @@
     function send() {
       var ph = val('phone').replace(/\D/g, '');
       if (!endpoint || ph.length < 11) return;
-      var d = { session: sid, phone: ph, name: val('name'), address: val('address'), items: lines.map(function (l) { return { name: l.name, qty: l.qty, price: l.price }; }), total: subtotal + (delivery() || 0), url: location.href };
+      var addr = [val('address'), val('thana'), val('district')].filter(Boolean).join(', ');
+      var d = { session: sid, phone: ph, name: val('name'), address: addr, items: lines.map(function (l) { return { name: l.name, qty: l.qty, price: l.price }; }), total: subtotal + (delivery(area()) || 0), url: location.href };
       var j = JSON.stringify(d);
       if (j === last) return; last = j;
       if (navigator.sendBeacon) navigator.sendBeacon(endpoint, new Blob([j], { type: 'text/plain' }));
@@ -215,12 +273,30 @@
   if (window.__purchase) {
     var pu = window.__purchase;
     save({});
-    try { sessionStorage.removeItem('dnjit_ic'); } catch (e) { /* */ }
+    try { sessionStorage.removeItem('dnjit_ic'); sessionStorage.removeItem('dnjit_again'); } catch (e) { /* */ }
     var done = 'purchased_' + pu.id, seen = false;
     try { seen = !!localStorage.getItem(done); localStorage.setItem(done, '1'); } catch (e) { /* */ }
     if (!seen) {
       track('purchase', { ids: pu.items.map(function (i) { return i.name; }), value: pu.value, tx: pu.id, items: pu.items.map(function (i) { return { id: i.name, name: i.name, price: i.price, qty: i.qty }; }) }, pu.event_id);
     }
+  }
+
+  // ---- চ্যাটবট
+  var chat = document.querySelector('[data-chat]');
+  if (chat) {
+    var panel = chat.querySelector('[data-chat-panel]'), tog = chat.querySelector('[data-chat-toggle]'), log = chat.querySelector('[data-chat-log]');
+    var faqEl = chat.querySelector('[data-chat-faq]'), faq = faqEl ? JSON.parse(faqEl.textContent) : [];
+    function openChat(v) { panel.classList.toggle('hidden', !v); tog.setAttribute('aria-expanded', v ? 'true' : 'false'); }
+    tog.addEventListener('click', function () { openChat(panel.classList.contains('hidden')); });
+    chat.querySelector('[data-chat-close]').addEventListener('click', function () { openChat(false); });
+    chat.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-chat-q]');
+      if (!b) return;
+      var f = faq[+b.getAttribute('data-chat-q')];
+      if (!f) return;
+      log.insertAdjacentHTML('beforeend', '<div class="bg-brand text-white rounded-xl rounded-tr-sm px-3 py-2 w-fit max-w-[85%] ml-auto">' + esc(f.q) + '</div><div class="bg-slate-100 rounded-xl rounded-tl-sm px-3 py-2 w-fit max-w-[85%] whitespace-pre-line">' + esc(f.a) + '</div>');
+      log.scrollTop = log.scrollHeight;
+    });
   }
 
   count();

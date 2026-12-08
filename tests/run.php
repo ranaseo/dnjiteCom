@@ -568,6 +568,7 @@ check('পণ্যে স্টোরের ঘর', $sp && $sp['slug'] === 'ja
 $hidden = DB::insert('products', ['business_id' => $A['bid'], 'name' => 'Hidden Item', 'sale_price' => 99, 'stock' => 5, 'is_active' => 1, 'is_published' => 0, 'created_at' => now(), 'updated_at' => now()]);
 
 $shop = ['Host' => 'shop.dnjit.com', 'X-Forwarded-Proto' => 'https'];
+foreach (['store_ask_district' => '0', 'store_min_fill' => '0', 'store_ip_hourly' => '0'] as $k => $v) { Settings::set($A['bid'], $k, $v); }
 $res = http('GET', '/alif-shop', [], $shop);
 check('হোমপেজ (shop.dnjit.com/<লিংক>)', $res->status === 200 && str_contains($res->body, 'Jamdani Saree Red') && !str_contains($res->body, 'Hidden Item') && str_contains($res->body, 'https://shop.dnjit.com/alif-shop/p/jamdani-saree-red'));
 check('স্টোরে সেশন কুকি/প্যানেল নেই', !str_contains($res->body, 'csrf-token') && !str_contains($res->body, 'ড্যাশবোর্ড'));
@@ -827,6 +828,111 @@ actAs($B['uid'], $B['bid']);
 http('POST', '/accounting/ad-spends/' . $sp[0]['id'] . '/delete');
 check('অন্য দোকান খরচ মুছতে পারে না', (bool) DB::value('SELECT id FROM ad_spends WHERE id = ?', [$sp[0]['id']]));
 actAs($A['uid'], $A['bid']);
+
+
+section('চেকআউটের নিয়ম (ডেলিভারি, সুরক্ষা, ঘর, অগ্রিম)');
+actAs($A['uid'], $A['bid']);
+$shop = ['Host' => 'shop.dnjit.com', 'X-Forwarded-Proto' => 'https'];
+$sp = DB::one('SELECT * FROM products WHERE business_id = ? AND sku = ?', [$A['bid'], 'JS-RED']);
+DB::update('products', ['stock' => 500], ['id' => $sp['id']]);
+$coForm = function () use ($shop) {
+    $f = http('GET', '/alif-shop/checkout', [], $shop)->body;
+    preg_match('/name="t" value="(\d+)"/', $f, $a); preg_match('/name="sig" value="([a-f0-9]+)"/', $f, $b);
+    return ['t' => $a[1] ?? '', 'sig' => $b[1] ?? '', 'body' => $f];
+};
+$co2 = function (array $over) use ($coForm, $shop, $sp) {
+    $f = $coForm();
+    $post = $over + ['t' => $f['t'], 'sig' => $f['sig'], 'name' => 'Nadia Islam', 'phone' => '01811112222', 'address' => 'House 7, Road 3', 'items' => [$sp['id'] => '1']];
+    return http('POST', '/alif-shop/checkout', $post, $shop + ['Origin' => 'https://shop.dnjit.com']);
+};
+$lastOrder = fn(string $phone) => DB::one('SELECT * FROM orders WHERE business_id = ? AND recipient_phone = ? ORDER BY id DESC LIMIT 1', [$A['bid'], $phone]);
+foreach (['store_ask_district' => '1', 'store_dup_hours' => '24', 'store_dup_block' => '1', 'store_free_delivery_over' => '0', 'store_min_fill' => '0', 'store_ip_hourly' => '0'] as $k => $v) { Settings::set($A['bid'], $k, $v); }
+$f = $coForm();
+check('চেকআউটে জেলা/থানা তালিকা (৬৪ জেলা)', str_contains($f['body'], 'data-geo') && substr_count($f['body'], '<option') > 64 && str_contains($f['body'], 'ধানমন্ডি'));
+$res = $co2(['district' => 'ঢাকা', 'thana' => 'ধানমন্ডি', 'phone' => '01811110001']);
+$o = $lastOrder('01811110001');
+check('ঢাকার ভেতরের থানা → ভেতরের চার্জ, ঠিকানায় থানা-জেলা', $res->status === 303 && $o && (float) $o['delivery_charge'] === 70.0 && str_ends_with((string) $o['recipient_address'], 'ধানমন্ডি, ঢাকা'));
+$co2(['district' => 'ঢাকা', 'thana' => 'সাভার', 'phone' => '01811110002']);
+check('ঢাকা জেলার বাইরের থানা (সাভার) → বাইরের চার্জ', (float) ($lastOrder('01811110002')['delivery_charge'] ?? 0) === 130.0);
+$res = $co2(['district' => 'ঢাকা', 'thana' => 'Nowhere', 'phone' => '01811110003']);
+check('ভুল থানা নেয় না', $res->status === 422 && !$lastOrder('01811110003'));
+Settings::set($A['bid'], 'store_delivery_mode', 'flat'); Settings::set($A['bid'], 'store_delivery_flat', '99');
+$co2(['phone' => '01811110004', 'address' => 'House 9, Road 4, Rajshahi']);
+check('সারা দেশে এক চার্জ', (float) ($lastOrder('01811110004')['delivery_charge'] ?? 0) === 99.0);
+Settings::set($A['bid'], 'store_delivery_mode', 'zones');
+// সুরক্ষা
+$res = $co2(['district' => 'ঢাকা', 'thana' => 'ধানমন্ডি', 'phone' => '01811110001']);
+check('একই নম্বরে ২৪ ঘণ্টায় আবার অর্ডার আটকায়', $res->status === 429 && str_contains($res->body, $o['invoice']));
+$res = $co2(['district' => 'ঢাকা', 'thana' => 'ধানমন্ডি', 'phone' => '01811110001', 'again' => (string) $o['public_token']]);
+check('"আরেকটি অর্ডার" টোকেন থাকলে আটকায় না', $res->status === 303);
+$co2(['district' => 'ঢাকা', 'thana' => 'মিরপুর', 'phone' => '01811110010', 'device' => 'devABCDEFGH123']);
+$res = $co2(['district' => 'ঢাকা', 'thana' => 'মিরপুর', 'phone' => '01811110011', 'device' => 'devABCDEFGH123']);
+check('একই ফোন/ব্রাউজার থেকে অন্য নম্বরেও আটকায়', $res->status === 429 && !$lastOrder('01811110011'));
+Settings::set($A['bid'], 'store_dup_block', '0');
+$res = $co2(['district' => 'ঢাকা', 'thana' => 'মিরপুর', 'phone' => '01811110011', 'device' => 'devABCDEFGH123']);
+$wo = $lastOrder('01811110011');
+check('ব্লক বন্ধ থাকলে অর্ডার আসে, সতর্কবার্তাসহ', $res->status === 303 && str_contains((string) $wo['warning'], 'ফোন/ব্রাউজার') && str_contains(http('GET', '/orders/' . $wo['id'])->body, 'আরেকটা অর্ডার আছে') && str_contains(http('GET', '/orders')->body, '⚠ আবার অর্ডার'));
+Settings::set($A['bid'], 'store_dup_block', '1');
+Settings::set($A['bid'], 'store_min_fill', '5');
+$res = $co2(['district' => 'ঢাকা', 'thana' => 'মিরপুর', 'phone' => '01811110020']);
+check('খুব দ্রুত ফর্ম জমা আটকায়', $res->status === 429 && str_contains($res->body, 'দ্রুত'));
+Settings::set($A['bid'], 'store_min_fill', '0'); Settings::set($A['bid'], 'store_ip_hourly', '1');
+App\Core\Cache::forget('store_ip_h:' . $A['bid'] . ':203.0.113.77');
+$p1 = $co2(['district' => 'ঢাকা', 'thana' => 'মিরপুর', 'phone' => '01811110021'] + []);
+$f = $coForm();
+$r1 = http('POST', '/alif-shop/checkout', ['t' => $f['t'], 'sig' => $f['sig'], 'name' => 'X Y', 'phone' => '01811110022', 'address' => 'House 1, Road 1', 'district' => 'ঢাকা', 'thana' => 'মিরপুর', 'items' => [$sp['id'] => '1']], $shop + ['X-Forwarded-For' => '203.0.113.77']);
+$r2 = http('POST', '/alif-shop/checkout', ['t' => $f['t'], 'sig' => $f['sig'], 'name' => 'X Z', 'phone' => '01811110023', 'address' => 'House 1, Road 1', 'district' => 'ঢাকা', 'thana' => 'মিরপুর', 'items' => [$sp['id'] => '1']], $shop + ['X-Forwarded-For' => '203.0.113.77']);
+check('এক IP থেকে ঘণ্টায় সীমা', $r1->status === 303 && $r2->status === 429);
+Settings::set($A['bid'], 'store_ip_hourly', '0');
+// চেকআউটের ঘর
+Settings::set($A['bid'], 'store_note_mode', 'required'); Settings::set($A['bid'], 'store_note_label', 'ডেলিভারির সময়');
+Settings::set($A['bid'], 'store_custom_fields', json_encode([['label' => 'পায়ের মাপ', 'type' => 'select', 'options' => '40, 41, 42', 'required' => true], ['label' => 'বিকল্প নম্বর', 'type' => 'text']]));
+$f = $coForm();
+check('বাড়তি ঘর চেকআউটে', str_contains($f['body'], 'পায়ের মাপ') && str_contains($f['body'], 'ডেলিভারির সময় *'));
+$res = $co2(['district' => 'ঢাকা', 'thana' => 'মিরপুর', 'phone' => '01811110030', 'f1' => '45']);
+check('বাধ্যতামূলক ঘর/তালিকার বাইরের মান নেয় না', $res->status === 422 && str_contains($res->body, 'পায়ের মাপ') && str_contains($res->body, 'ডেলিভারির সময় লিখুন'));
+$co2(['district' => 'ঢাকা', 'thana' => 'মিরপুর', 'phone' => '01811110030', 'f1' => '41', 'f2' => '01900000000', 'note' => 'বিকেলে']);
+$no = (string) ($lastOrder('01811110030')['note'] ?? '');
+check('ঘরের মান অর্ডারের নোটে', str_contains($no, 'পায়ের মাপ: 41') && str_contains($no, 'বিকল্প নম্বর: 01900000000') && str_contains($no, 'ডেলিভারির সময়: বিকেলে'));
+Settings::set($A['bid'], 'store_note_mode', 'optional'); Settings::set($A['bid'], 'store_custom_fields', '[]');
+// অগ্রিম
+actAs($A['uid'], $A['bid']);
+$res = http('POST', '/store/settings/advance', ['store_adv_mode' => 'delivery', 'store_adv_scope' => 'outside', 'store_bkash' => '', 'store_nagad' => '']);
+check('নম্বর ছাড়া অগ্রিম চালু হয় না', Settings::get($A['bid'], 'store_adv_mode', 'off') === 'off');
+http('POST', '/store/settings/advance', ['store_adv_mode' => 'delivery', 'store_adv_scope' => 'outside', 'store_bkash' => '০১৭১১২২২৩৩৩', 'store_nagad' => '']);
+check('অগ্রিম সেটিংস (নম্বর ঠিক করে সেভ)', Settings::get($A['bid'], 'store_bkash') === '01711222333' && Settings::get($A['bid'], 'store_adv_mode') === 'delivery');
+$co2(['district' => 'ঢাকা', 'thana' => 'গুলশান', 'phone' => '01811110040']);
+$io = $lastOrder('01811110040');
+check('শুধু বাইরে অগ্রিম — ঢাকার ভেতরে লাগে না', $io && $io['adv_status'] === null);
+$res = $co2(['district' => 'রাজশাহী', 'thana' => 'বাঘা', 'phone' => '01811110041']);
+check('বাইরে অগ্রিম ছাড়া অর্ডার নেয় না', $res->status === 422 && str_contains($res->body, 'bKash'));
+$res = $co2(['district' => 'রাজশাহী', 'thana' => 'বাঘা', 'phone' => '01811110041', 'adv_method' => 'bkash', 'adv_trx' => 'ab']);
+check('ভুল TrxID নেয় না', $res->status === 422 && str_contains($res->body, 'TrxID'));
+$res = $co2(['district' => 'রাজশাহী', 'thana' => 'বাঘা', 'phone' => '01811110041', 'adv_method' => 'bkash', 'adv_trx' => '9bg7h2k4lm', 'adv_sender' => '01755500000']);
+$ao = $lastOrder('01811110041');
+check('অগ্রিমসহ অর্ডার: যাচাই বাকি, COD এখনো পুরো', $res->status === 303 && $ao['adv_status'] === 'pending' && $ao['adv_trx'] === '9BG7H2K4LM' && (float) $ao['adv_amount'] === 130.0 && (float) $ao['cod_amount'] === (float) $ao['total'] && str_contains(http('GET', '/orders')->body, 'অগ্রিম যাচাই বাকি'));
+$res = $co2(['district' => 'রাজশাহী', 'thana' => 'বাঘা', 'phone' => '01811110042', 'adv_method' => 'bkash', 'adv_trx' => '9BG7H2K4LM']);
+check('একই TrxID দুবার নেয় না', $res->status === 422 && !$lastOrder('01811110042'));
+http('POST', '/orders/' . $ao['id'] . '/advance', ['verified' => '1']);
+$ao2 = DB::one('SELECT * FROM orders WHERE id = ?', [$ao['id']]);
+check('প্যানেলে যাচাই → অগ্রিম কাটে COD থেকে', $ao2['adv_status'] === 'verified' && (float) $ao2['advance_paid'] === 130.0 && abs((float) $ao2['cod_amount'] - ((float) $ao2['total'] - 130)) < 0.01);
+http('POST', '/orders/' . $ao['id'] . '/advance', ['verified' => '0']);
+check('"পাওয়া যায়নি" → পুরো টাকা আবার COD', (float) DB::value('SELECT cod_amount FROM orders WHERE id = ?', [$ao['id']]) === (float) $ao2['total']);
+Settings::set($A['bid'], 'store_adv_mode', 'off');
+// থ্যাংক ইউ ও চ্যাটবট
+Settings::set($A['bid'], 'store_thanks_title', 'শুকরিয়া {name}, অর্ডার {order_no}');
+Settings::set($A['bid'], 'store_again_on', '1');
+$tp = http('GET', '/alif-shop/order/' . $ao['public_token'], [], $shop)->body;
+check('থ্যাংক ইউ পেজের লেখা আর "আরেকটি অর্ডার" বাটন', str_contains($tp, 'শুকরিয়া Nadia, অর্ডার ' . $ao['invoice']) && str_contains($tp, 'again=' . $ao['public_token']));
+$j = json_decode(http('GET', '/alif-shop/api/again?token=' . $ao['public_token'], [], $shop)->body, true);
+check('আগের নাম/নম্বর আনা যায় (ঠিকানা নয়)', ($j['ok'] ?? false) && $j['phone'] === '01811110041' && !isset($j['address']));
+http('POST', '/store/settings/chat', ['store_chat_on' => '1', 'store_chat_messenger' => 'https://www.facebook.com/alif.shop?ref=x', 'store_chat_call' => '1', 'faq_q' => ['ডেলিভারি কবে?', ''], 'faq_a' => ['১-৩ দিনে', '']]);
+$hp = http('GET', '/alif-shop', [], $shop)->body;
+check('চ্যাটবট: Messenger, প্রশ্ন-উত্তর', Settings::get($A['bid'], 'store_chat_messenger') === 'alif.shop' && str_contains($hp, 'data-chat') && str_contains($hp, 'm.me/alif.shop') && str_contains($hp, 'ডেলিভারি কবে?'));
+$bad = [];
+foreach (['delivery', 'protect', 'fields', 'thanks', 'advance', 'chat'] as $tb) { if (http('GET', '/store?tab=' . $tb)->status !== 200) { $bad[] = $tb; } }
+check('স্টোর সেটিংসের নতুন ট্যাব', !$bad, implode(',', $bad));
+foreach (['store_ask_district' => '0', 'store_thanks_title' => '', 'store_again_on' => '0', 'store_chat_on' => '0'] as $k => $v) { Settings::set($A['bid'], $k, $v); }
 
 section('সব পেজ চলে (HTTP ২০০)');
 actAs($A['uid'], $A['bid']);
