@@ -60,6 +60,21 @@ switch ($cmd) {
         out("তৈরি হয়েছে: user #$uid, business #$bid");
         break;
 
+    case 'user:password':
+        // php bin/console user:password 01XXXXXXXXX|email — নতুন অস্থায়ী পাসওয়ার্ড বানিয়ে দেখায়
+        $login = trim((string) ($args[0] ?? ''));
+        $phone = App\Services\Phone::normalize($login);
+        $user = $phone ? DB::one('SELECT id, name FROM users WHERE phone = ?', [$phone]) : DB::one('SELECT id, name FROM users WHERE lower(email) = lower(?)', [$login]);
+        if (!$user) {
+            out('এই মোবাইল/ইমেইলে কোনো ব্যবহারকারী নেই');
+            exit(1);
+        }
+        $tmp = substr(strtr(base64_encode(random_bytes(12)), '+/=', 'xyz'), 0, 12);
+        DB::update('users', ['password' => password_hash($tmp, PASSWORD_DEFAULT), 'updated_at' => now()], ['id' => $user['id']]);
+        DB::run('DELETE FROM login_attempts');
+        out("{$user['name']}-এর নতুন অস্থায়ী পাসওয়ার্ড: $tmp  (লগইন করে প্রোফাইল থেকে বদলে নিন)");
+        break;
+
     case 'business:add':
         // একই মালিকের আরেকটা দোকান: business:add 01XXXXXXXXX "দোকানের নাম"
         [$phone, $shop] = array_pad($args, 2, null);

@@ -934,6 +934,19 @@ foreach (['delivery', 'protect', 'fields', 'thanks', 'advance', 'chat'] as $tb) 
 check('স্টোর সেটিংসের নতুন ট্যাব', !$bad, implode(',', $bad));
 foreach (['store_ask_district' => '0', 'store_thanks_title' => '', 'store_again_on' => '0', 'store_chat_on' => '0'] as $k => $v) { Settings::set($A['bid'], $k, $v); }
 
+
+section('প্রোফাইল: ইমেইল যোগ করে লগইন');
+actAs($A['uid'], $A['bid']);
+$uPhone = DB::value('SELECT phone FROM users WHERE id = ?', [$A['uid']]);
+http('POST', '/profile', ['name' => 'Owner A', 'phone' => $uPhone, 'email' => 'OwnerA@Example.com']);
+check('ইমেইল সেভ', DB::value('SELECT email FROM users WHERE id = ?', [$A['uid']]) === 'ownera@example.com');
+$_SESSION = [];
+check('নতুন ইমেইলে লগইন', App\Core\Auth::attempt('ownera@example.com', 'secret123'));
+actAs($B['uid'], $B['bid']);
+http('POST', '/profile', ['name' => 'Owner B', 'phone' => DB::value('SELECT phone FROM users WHERE id = ?', [$B['uid']]), 'email' => 'ownera@example.com']);
+check('অন্যের ইমেইল নেওয়া যায় না', DB::value('SELECT email FROM users WHERE id = ?', [$B['uid']]) !== 'ownera@example.com');
+actAs($A['uid'], $A['bid']);
+
 section('সব পেজ চলে (HTTP ২০০)');
 actAs($A['uid'], $A['bid']);
 $pages = ['/', '/orders', '/orders/create', "/orders/$oid", '/fraud?phone=01755555555', '/customers', '/products', '/products/create', "/products/$pid/edit", '/courier', '/shipments', "/labels?orders=$oid", '/cod', '/cod/import', '/cod/1', '/expenses', '/reports/profit', '/accounting', '/accounting?tab=ads', '/activity', '/settings', '/settings?tab=couriers', '/settings?tab=sms', '/settings?tab=integrations', '/settings?tab=tracking', '/settings?tab=telegram', '/settings?tab=gsheet', '/incomplete-orders', '/returns', '/users', '/profile'];

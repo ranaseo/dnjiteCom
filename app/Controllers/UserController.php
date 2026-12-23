@@ -97,7 +97,18 @@ final class UserController
         if ($name === '') {
             throw new \InvalidArgumentException('নাম দিন');
         }
-        $upd = ['name' => $name, 'updated_at' => now()];
+        $phone = \App\Services\Phone::normalize($req->str('phone', (string) $user['phone']));
+        $email = array_key_exists('email', $req->post) ? (strtolower($req->str('email')) ?: null) : $user['email'];
+        if (!$phone) {
+            throw new \InvalidArgumentException('সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)');
+        }
+        if ($email !== null && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new \InvalidArgumentException('ইমেইল সঠিক নয়');
+        }
+        if (DB::value('SELECT id FROM users WHERE id <> ? AND (phone = ? OR (email IS NOT NULL AND lower(email) = lower(?)))', [$user['id'], $phone, (string) $email])) {
+            throw new \InvalidArgumentException('এই মোবাইল বা ইমেইল আরেকটা অ্যাকাউন্টে আছে');
+        }
+        $upd = ['name' => $name, 'phone' => $phone, 'email' => $email, 'updated_at' => now()];
         $new = (string) ($req->post['new_password'] ?? '');
         if ($new !== '') {
             if (!password_verify((string) ($req->post['current_password'] ?? ''), $user['password'])) {
