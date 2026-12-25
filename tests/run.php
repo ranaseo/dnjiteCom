@@ -1004,6 +1004,13 @@ HttpClient::fake(function ($m, $url) {
 });
 http('POST', '/settings/test-messenger');
 check('সংযোগ পরীক্ষা: পেজ যুক্ত (subscribed_apps)', str_contains(json_encode($_SESSION['_flash'] ?? $_SESSION, JSON_UNESCAPED_UNICODE), 'DNJ-SHOP') && str_contains(end(HttpClient::$sent)['url'], '/1122334455/subscribed_apps'));
+HttpClient::fake(function ($m, $url) {
+    if (str_contains($url, '/me?')) { return ['status' => 400, 'body' => '{"error":{"code":100,"message":"requires pages_read_engagement"}}']; }
+    if (str_contains($url, '/subscribed_apps')) { return ['status' => 200, 'body' => '{"success":true}']; }
+    return ['status' => 404, 'body' => '{}'];
+});
+$t = App\Services\Messenger::test($A['bid']);
+check('পেজের নাম পড়ার অনুমতি না থাকলেও Page ID দিয়ে যুক্ত হয়', $t['ok'] && str_contains($t['message'], '1122334455'));
 check('Messenger সেটিংস পেজ', str_contains(http('GET', '/settings?tab=messenger')->body, $vtok));
 HttpClient::fake(null);
 Settings::set($A['bid'], 'messenger_on', '0');

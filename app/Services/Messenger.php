@@ -152,23 +152,30 @@ final class Messenger
         if ($token === '') {
             return ['ok' => false, 'message' => 'আগে Page Access Token দিন'];
         }
+        $saved = (string) Settings::get($bid, 'messenger_page_id', '');
         $r = HttpClient::request('GET', self::GRAPH . '/me?fields=id,name', ['Authorization' => 'Bearer ' . $token], null, 10);
-        if ($r['status'] !== 200 || empty($r['json']['id'])) {
+        $name = '';
+        if ($r['status'] === 200 && !empty($r['json']['id'])) {
+            $id = (string) $r['json']['id'];
+            $name = (string) ($r['json']['name'] ?? '');
+            if ($saved === '') {
+                Settings::set($bid, 'messenger_page_id', $id);
+            } elseif ($saved !== $id) {
+                return ['ok' => false, 'message' => 'টোকেনটা অন্য পেজের (' . $name . ') — Page ID মিলছে না'];
+            }
+        } elseif ((int) ($r['json']['error']['code'] ?? 0) === 100 && $saved !== '') {
+            // পেজের নাম পড়তে pages_read_engagement লাগে — মেসেজের জন্য দরকার নেই, Page ID দিয়েই এগোই
+            $id = $saved;
+        } else {
             return ['ok' => false, 'message' => 'ফেসবুক টোকেন নিল না: ' . (string) ($r['json']['error']['message'] ?? $r['error'] ?? 'HTTP ' . $r['status'])];
         }
-        $id = (string) $r['json']['id'];
-        $saved = (string) Settings::get($bid, 'messenger_page_id', '');
-        if ($saved === '') {
-            Settings::set($bid, 'messenger_page_id', $id);
-        } elseif ($saved !== $id) {
-            return ['ok' => false, 'message' => 'টোকেনটা অন্য পেজের (' . $r['json']['name'] . ') — Page ID মিলছে না'];
-        }
+        $label = $name !== '' ? $name : 'Page ID ' . $id;
         // পেজকে অ্যাপের webhook-এ যুক্ত করি (messages আর echo)
         $s = HttpClient::request('POST', self::GRAPH . '/' . rawurlencode($id) . '/subscribed_apps?subscribed_fields=messages,message_echoes', ['Authorization' => 'Bearer ' . $token], null, 10);
         if ($s['status'] !== 200 || empty($s['json']['success'])) {
-            return ['ok' => false, 'page' => (string) $r['json']['name'], 'message' => 'পেজ পাওয়া গেছে (' . $r['json']['name'] . '), কিন্তু মেসেজ শোনা চালু হয়নি: ' . (string) ($s['json']['error']['message'] ?? 'HTTP ' . $s['status'])];
+            return ['ok' => false, 'page' => $label, 'message' => 'পেজ পাওয়া গেছে (' . $label . '), কিন্তু মেসেজ শোনা চালু হয়নি: ' . (string) ($s['json']['error']['message'] ?? 'HTTP ' . $s['status'])];
         }
-        return ['ok' => true, 'page' => (string) $r['json']['name'], 'message' => 'সংযুক্ত: ' . $r['json']['name'] . ' — এখন থেকে মেসেজ আসবে'];
+        return ['ok' => true, 'page' => $label, 'message' => 'সংযুক্ত: ' . $label . ' — এখন থেকে মেসেজ আসবে'];
     }
 
     /** একই নম্বরে অর্ডার হলে খসড়া বন্ধ */
