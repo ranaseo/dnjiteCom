@@ -11,7 +11,7 @@ $sticker = $size === 'sticker';
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
 <style>
   * { box-sizing: border-box; }
-  body { font-family: "Hind Siliguri", sans-serif; margin: 0; background: #f1f5f9; color: #0f172a; }
+  body { font-family: "Noto Sans Bengali", sans-serif; margin: 0; background: #f1f5f9; color: #0f172a; }
   .bar { padding: 12px 16px; background: #022c22; color: #fff; display: flex; gap: 12px; align-items: center; }
   .bar a, .bar button { background: #fff; color: #022c22; border: 0; padding: 6px 12px; border-radius: 6px; font: inherit; cursor: pointer; text-decoration: none; }
   .sheet { display: grid; grid-template-columns: <?= $sticker ? '1fr' : '1fr 1fr' ?>; gap: <?= $sticker ? '0' : '6mm' ?>; padding: 8mm; width: <?= $sticker ? '100mm' : '210mm' ?>; margin: 12px auto; background: #fff; }

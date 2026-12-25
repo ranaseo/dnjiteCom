@@ -106,7 +106,7 @@ app/Services      ব্যবসার নিয়ম: অর্ডার, ফ
 app/routes.php    সব URL ও কোনটায় কী অনুমতি লাগে
 database/         স্কিমা ও ডেমো ডেটা
 views/            বাংলা পেজ (PHP টেমপ্লেট)
-public/           ওয়েব রুট: index.php, CSS, JS, ফন্ট (Hind Siliguri, OFL লাইসেন্স)
+public/           ওয়েব রুট: index.php, CSS, JS, ফন্ট (Noto Sans Bengali, OFL লাইসেন্স)
 storage/          SQLite ডেটাবেস, লগ, ক্যাশ — বাইরে থেকে খোলা যায় না
 bin/console       কমান্ড: migrate, key:generate, courier:sync, user:create, business:add, demo
 api/index.php     Vercel-এর PHP ফাংশন (vercel.json দেখুন)
