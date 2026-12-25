@@ -8,14 +8,17 @@ use App\Core\DB;
 use App\Core\Request;
 use App\Services\Activity;
 use App\Services\Phone;
+use App\Services\Telegram;
 
 final class AuthController
 {
     private const MAX_ATTEMPTS = 8;
+    /** এক IP থেকে ১৫ মিনিটে অ্যাকাউন্ট খোলার চেষ্টা */
+    private const MAX_SIGNUPS = 8;
 
     public function showLogin(Request $req): string
     {
-        $canRegister = $this->registrationOpen();
+        $canRegister = self::registrationOpen();
         return view('auth/login', ['canRegister' => $canRegister], 'layouts/guest');
     }
 
@@ -48,26 +51,44 @@ final class AuthController
         redirect('/login');
     }
 
-    private function registrationOpen(): bool
+    /**
+     * ALLOW_REGISTRATION: approval (ডিফল্ট — মালিক অনুমোদন দিলে চালু), true (সাথে সাথে চালু), false (বন্ধ)
+     */
+    private static function registrationMode(): string
     {
-        return env('ALLOW_REGISTRATION', 'false') === 'true' || (int) DB::value('SELECT COUNT(*) FROM users') === 0;
+        $m = (string) env('ALLOW_REGISTRATION', 'approval');
+        return in_array($m, ['true', 'false'], true) ? $m : 'approval';
+    }
+
+    public static function registrationOpen(): bool
+    {
+        return self::registrationMode() !== 'false' || (int) DB::value('SELECT COUNT(*) FROM users') === 0;
     }
 
     public function showRegister(Request $req): string
     {
-        if (!$this->registrationOpen()) {
+        if (!self::registrationOpen()) {
             redirect('/login');
         }
-        return view('auth/register', ['first' => (int) DB::value('SELECT COUNT(*) FROM users') === 0], 'layouts/guest');
+        $first = (int) DB::value('SELECT COUNT(*) FROM users') === 0;
+        return view('auth/register', ['first' => $first, 'approval' => !$first && self::registrationMode() === 'approval'], 'layouts/guest');
     }
 
     public function register(Request $req): never
     {
-        if (!$this->registrationOpen()) {
+        if (!self::registrationOpen()) {
             redirect('/login');
         }
-        $name = $req->str('name');
-        $shop = $req->str('shop');
+        if ($req->str('website') !== '') {
+            redirect('/login'); // লুকানো ঘর শুধু বট পূরণ করে
+        }
+        $key = 'register:' . client_ip();
+        if ((int) DB::value('SELECT COUNT(*) FROM login_attempts WHERE ' . DB::ident('key') . ' = ? AND created_at >= ?', [$key, date('Y-m-d H:i:s', time() - 900)]) >= self::MAX_SIGNUPS) {
+            throw new \InvalidArgumentException('অনেকবার চেষ্টা হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন।');
+        }
+        DB::insert('login_attempts', ['key' => $key, 'created_at' => now()]);
+        $name = mb_substr($req->str('name'), 0, 120);
+        $shop = mb_substr($req->str('shop'), 0, 150);
         $phone = Phone::normalize($req->str('phone'));
         $email = $req->str('email') ?: null;
         $password = (string) ($req->post['password'] ?? '');
@@ -88,32 +109,44 @@ final class AuthController
             throw new \InvalidArgumentException('এই মোবাইল বা ইমেইল দিয়ে আগেই অ্যাকাউন্ট আছে — লগইন করুন');
         }
         $first = (int) DB::value('SELECT COUNT(*) FROM users') === 0;
-        $uid = DB::transaction(function () use ($name, $shop, $phone, $email, $password, $first) {
+        $pending = !$first && self::registrationMode() === 'approval';
+        $uid = DB::transaction(function () use ($name, $shop, $phone, $email, $password, $first, $pending) {
             $uid = DB::insert('users', [
                 'name' => $name, 'phone' => $phone, 'email' => $email,
                 'password' => password_hash($password, PASSWORD_DEFAULT),
                 'is_super_admin' => $first ? 1 : 0, 'created_at' => now(), 'updated_at' => now(),
             ]);
-            $bid = DB::insert('businesses', ['name' => $shop, 'phone' => $phone, 'webhook_token' => random_token(24), 'created_at' => now(), 'updated_at' => now()]);
+            $bid = DB::insert('businesses', ['name' => $shop, 'phone' => $phone, 'status' => $pending ? 'pending' : 'active', 'webhook_token' => random_token(24), 'created_at' => now(), 'updated_at' => now()]);
             DB::insert('business_user', ['business_id' => $bid, 'user_id' => $uid, 'role' => 'owner', 'created_at' => now()]);
             return $uid;
         });
         unset($_SESSION['_old']);
         Auth::login($uid);
+        if ($pending) {
+            Telegram::onSignup($shop, $name, $phone);
+            redirect('/business/select');
+        }
         flash('success', 'স্বাগতম! প্রথমে সেটিংসে কুরিয়ারের API কী বসান।');
         redirect('/');
     }
 
     public function selectBusiness(Request $req): string
     {
-        return view('auth/select-business', ['businesses' => Auth::businesses()], 'layouts/guest');
+        $list = Auth::businesses();
+        if (count($list) === 1 && !Auth::business()) {
+            Auth::switchBusiness((int) $list[0]['id']); // অনুমোদন পাওয়ার পর রিফ্রেশ করলেই ঢুকে যায়
+            redirect('/');
+        }
+        $waiting = $list ? null : DB::one("SELECT b.name, b.status FROM businesses b JOIN business_user bu ON bu.business_id = b.id WHERE bu.user_id = ? AND bu.role = 'owner' AND b.status IN ('pending','rejected') ORDER BY b.id DESC LIMIT 1", [Auth::id()]);
+        return view('auth/select-business', ['businesses' => $list, 'waiting' => $waiting], 'layouts/guest');
     }
 
     /** মালিক নিজের আরেকটা দোকান খোলেন (যেমন OwnCare BD, Lubab) */
     public function createBusiness(Request $req): never
     {
         $uid = Auth::id();
-        $isOwner = (bool) DB::value("SELECT COUNT(*) FROM business_user WHERE user_id = ? AND role = 'owner'", [$uid]);
+        // চালু দোকানের মালিক হতে হবে — নইলে অনুমোদনের অপেক্ষায় থাকা কেউ এখান দিয়ে ঢুকে পড়ত
+        $isOwner = (bool) DB::value("SELECT COUNT(*) FROM business_user bu JOIN businesses b ON b.id = bu.business_id WHERE bu.user_id = ? AND bu.role = 'owner' AND b.status = 'active'", [$uid]);
         $super = (int) (Auth::user()['is_super_admin'] ?? 0) === 1;
         if (!$isOwner && !$super) {
             throw new \InvalidArgumentException('শুধু দোকানের মালিক নতুন দোকান খুলতে পারেন');

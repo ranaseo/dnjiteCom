@@ -137,6 +137,11 @@ $r->group(['auth', 'csrf'], function ($r) {
     $r->post('/store/domains/{id}/check', [StoreAdminController::class, 'checkDomain'], ['perm:settings.manage']);
     $r->post('/store/domains/{id}/delete', [StoreAdminController::class, 'deleteDomain'], ['perm:settings.manage']);
 
+    // প্ল্যাটফর্ম অ্যাডমিন (Auth::isPlatformAdmin কন্ট্রোলারে যাচাই হয়)
+    $r->get('/admin/shops', [App\Controllers\AdminController::class, 'shops']);
+    $r->post('/admin/shops/{id}/approve', [App\Controllers\AdminController::class, 'approve']);
+    $r->post('/admin/shops/{id}/reject', [App\Controllers\AdminController::class, 'reject']);
+
     // সেটিংস ও টিম
     $r->get('/settings', [SettingsController::class, 'index'], ['perm:settings.manage']);
     $r->post('/settings/{section}', [SettingsController::class, 'save'], ['perm:settings.manage']);

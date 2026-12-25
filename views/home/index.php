@@ -69,7 +69,7 @@ $history = [
       <p class="lead">কাস্টমারের মেসেজ পেস্ট করলেই অর্ডারের ফর্ম পূরণ হয়। তারপর ফ্রড চেক, কুরিয়ার বুকিং, COD মেলানো আর আসল লাভ, সব এক প্যানেলে।</p>
       <div class="cta">
         <a class="btn btn-tape" href="<?= e($wa) ?>" target="_blank" rel="noopener">WhatsApp-এ ডেমো চান</a>
-        <a class="btn btn-line" href="<?= e(url('login')) ?>">লগইন করুন</a>
+        <a class="btn btn-line" href="<?= e(url($canRegister ? 'register' : 'login')) ?>"><?= $canRegister ? 'নতুন অ্যাকাউন্ট খুলুন' : 'লগইন করুন' ?></a>
       </div>
     </div>
 

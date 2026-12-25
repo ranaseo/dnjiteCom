@@ -25,6 +25,6 @@ final class HomeController
             return (new DashboardController())->index($req);
         }
         $samples = array_map(fn(string $m) => ['text' => $m, 'order' => OrderParser::parse($m)], self::SAMPLES);
-        return view('home/index', ['samples' => $samples], null);
+        return view('home/index', ['samples' => $samples, 'canRegister' => AuthController::registrationOpen()], null);
     }
 }

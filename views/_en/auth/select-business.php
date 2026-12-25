@@ -1,6 +1,19 @@
 <div class="card p-7">
-  <h1 class="text-xl font-semibold text-slate-900">Which shop do you want to work in?</h1>
-  <?php if (!$businesses): ?>
+  <?php if (!empty($waiting)): ?>
+    <?php if ($waiting['status'] === 'pending'): ?>
+      <h1 class="text-xl font-semibold text-slate-900">Your request has been sent</h1>
+      <p class="text-slate-600 mt-3"><b><?= te($waiting['name']) ?></b> is waiting to be activated. Once DNJ IT approves it, refresh this page and the panel will open.</p>
+    <?php else: ?>
+      <h1 class="text-xl font-semibold text-slate-900">Your request wasn't approved</h1>
+      <p class="text-slate-600 mt-3"><b><?= te($waiting['name']) ?></b> can't be activated right now. Message us to ask why or to apply again.</p>
+    <?php endif; ?>
+    <div class="flex flex-wrap gap-2 mt-5">
+      <?php if ($waiting['status'] === 'pending'): ?><a href="<?= e(url('business/select')) ?>" class="btn btn-primary">Check again</a><?php endif; ?>
+      <a href="https://wa.me/8801303824359" target="_blank" rel="noopener" class="btn">Message us on WhatsApp</a>
+    </div>
+  <?php else: ?><h1 class="text-xl font-semibold text-slate-900">Which shop do you want to work in?</h1><?php endif; ?>
+  <?php if (!empty($waiting)): ?>
+  <?php elseif (!$businesses): ?>
     <p class="text-sm text-slate-600 mt-4">You haven't been added to a shop yet. Ask the shop owner to add you to the team.</p>
   <?php else: ?>
     <div class="mt-5 space-y-2">

@@ -69,7 +69,7 @@ $history = [
       <p class="lead">Paste a customer's message and the order form fills itself in. Then fraud check, courier booking, COD matching and real profit, all in one panel.</p>
       <div class="cta">
         <a class="btn btn-tape" href="<?= e($wa) ?>" target="_blank" rel="noopener">Ask for a demo on WhatsApp</a>
-        <a class="btn btn-line" href="<?= e(url('login')) ?>">Log in</a>
+        <a class="btn btn-line" href="<?= e(url($canRegister ? 'register' : 'login')) ?>"><?= $canRegister ? 'Create an account' : 'Log in' ?></a>
       </div>
     </div>
 

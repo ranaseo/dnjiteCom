@@ -60,6 +60,18 @@ final class Telegram
         Outbox::push($bid, 'telegram', ['text' => $text], "msgr:{$draftId}:tg");
     }
 
+    /** নতুন কেউ অ্যাকাউন্ট খোলার আবেদন করলে প্ল্যাটফর্মের মালিকের গ্রুপে খবর (Telegram যুক্ত থাকলে) */
+    public static function onSignup(string $shop, string $name, string $phone): void
+    {
+        $admin = DB::value('SELECT id FROM users ORDER BY is_super_admin DESC, id LIMIT 1');
+        $bid = (int) DB::value("SELECT bu.business_id FROM business_user bu JOIN businesses b ON b.id = bu.business_id WHERE bu.user_id = ? AND bu.role = 'owner' AND b.status = 'active' ORDER BY bu.business_id LIMIT 1", [$admin]);
+        if (!$bid || !self::enabled($bid, 'new')) {
+            return;
+        }
+        $h = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        Outbox::push($bid, 'telegram', ['text' => "🏪 <b>নতুন দোকানের আবেদন</b>\n" . $h($shop) . "\n" . $h($name) . ' · ' . $h($phone) . "\nপ্যানেলে \"দোকানের আবেদন\" থেকে অনুমোদন দিন"], 'signup:' . $phone);
+    }
+
     public static function message(array $order, string $event): string
     {
         $icon = ['new' => '🛒', 'cancelled' => '❌', 'delivered' => '✅', 'returned' => '↩️'][$event] ?? '•';

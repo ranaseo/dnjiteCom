@@ -14,6 +14,9 @@
     <button class="btn btn-primary w-full !py-2.5">Log in</button>
   </form>
   <?php if ($canRegister): ?>
-    <p class="text-sm text-center text-slate-500 mt-5">No account? <a href="<?= e(url('register')) ?>" class="font-medium">Create a new account</a></p>
+    <div class="mt-6 pt-5 border-t border-slate-100 text-center">
+      <p class="text-sm text-slate-500 mb-2">No account?</p>
+      <a href="<?= e(url('register')) ?>" class="btn w-full !py-2.5 !border-emerald-700 !text-emerald-800">Create a new account</a>
+    </div>
   <?php endif; ?>
 </div>

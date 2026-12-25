@@ -1,6 +1,19 @@
 <div class="card p-7">
-  <h1 class="text-xl font-semibold text-slate-900">কোন দোকানে কাজ করবেন?</h1>
-  <?php if (!$businesses): ?>
+  <?php if (!empty($waiting)): ?>
+    <?php if ($waiting['status'] === 'pending'): ?>
+      <h1 class="text-xl font-semibold text-slate-900">আপনার আবেদন জমা হয়েছে</h1>
+      <p class="text-slate-600 mt-3"><b><?= e($waiting['name']) ?></b> চালু হওয়ার অপেক্ষায় আছে। DNJ IT অনুমোদন দিলে এই পাতা রিফ্রেশ করলেই প্যানেল খুলবে।</p>
+    <?php else: ?>
+      <h1 class="text-xl font-semibold text-slate-900">আবেদনটা অনুমোদন হয়নি</h1>
+      <p class="text-slate-600 mt-3"><b><?= e($waiting['name']) ?></b> এখন চালু করা যাচ্ছে না। কারণ জানতে বা আবার আবেদন করতে আমাদের লিখুন।</p>
+    <?php endif; ?>
+    <div class="flex flex-wrap gap-2 mt-5">
+      <?php if ($waiting['status'] === 'pending'): ?><a href="<?= e(url('business/select')) ?>" class="btn btn-primary">আবার দেখুন</a><?php endif; ?>
+      <a href="https://wa.me/8801303824359" target="_blank" rel="noopener" class="btn">WhatsApp-এ লিখুন</a>
+    </div>
+  <?php else: ?><h1 class="text-xl font-semibold text-slate-900">কোন দোকানে কাজ করবেন?</h1><?php endif; ?>
+  <?php if (!empty($waiting)): ?>
+  <?php elseif (!$businesses): ?>
     <p class="text-sm text-slate-600 mt-4">আপনাকে এখনো কোনো দোকানে যোগ করা হয়নি। দোকানের মালিককে বলুন আপনাকে টিমে যোগ করতে।</p>
   <?php else: ?>
     <div class="mt-5 space-y-2">

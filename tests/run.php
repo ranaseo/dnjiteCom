@@ -1070,6 +1070,41 @@ check('প্যানেলের পাতা লগইন ছাড়া খ
 actAs($A['uid'], $A['bid']);
 check('লগইন থাকলে / তে ড্যাশবোর্ড', str_contains(http('GET', '/')->body, 'ড্যাশবোর্ড') && !str_contains(http('GET', '/')->body, 'ইনবক্সের মেসেজ থেকে'));
 
+section('নতুন অ্যাকাউন্ট ও অনুমোদন');
+DB::update('users', ['is_super_admin' => 1], ['id' => $A['uid']]);
+Auth::logout();
+$_SESSION['_csrf'] = 'tok';
+check('লগইন আর হোমপেজে অ্যাকাউন্ট খোলার বোতাম', str_contains(http('GET', '/login')->body, 'নতুন অ্যাকাউন্ট খুলুন') && str_contains(http('GET', '/')->body, '/register') && str_contains(http('GET', '/register')->body, 'শর্তাবলি'));
+$su = ['name' => 'নতুন সেলার', 'shop' => 'নতুন সেলার শপ', 'phone' => '01755500011', 'password' => 'secret123'];
+http('POST', '/register', ['website' => 'spam'] + $su);
+check('লুকানো ঘর পূরণ করলে (বট) অ্যাকাউন্ট হয় না', !DB::value('SELECT id FROM users WHERE phone = ?', ['01755500011']));
+$sr = http('POST', '/register', $su);
+$ns = DB::one('SELECT b.* FROM businesses b JOIN business_user bu ON bu.business_id = b.id JOIN users u ON u.id = bu.user_id WHERE u.phone = ?', ['01755500011']);
+$nu = (int) DB::value('SELECT id FROM users WHERE phone = ?', ['01755500011']);
+check('আবেদন জমা, দোকান অপেক্ষায়', $sr->status === 302 && $ns['status'] === 'pending' && str_contains(http('GET', '/business/select')->body, 'আপনার আবেদন জমা হয়েছে'));
+$blocked = array_filter(['/orders', '/settings', '/fraud', '/admin/shops', '/profile'], fn($p) => http('GET', $p)->status !== 302);
+check('অনুমোদনের আগে প্যানেল বন্ধ', $blocked === [] && http('GET', '/')->status === 302, implode(',', $blocked));
+http('POST', '/business/create', ['name' => 'ফাঁকি শপ']);
+check('আরেকটা দোকান খুলে অনুমোদন এড়ানো যায় না', !DB::value('SELECT id FROM businesses WHERE name = ?', ['ফাঁকি শপ']));
+http('POST', '/business/select', ['business_id' => $ns['id']]);
+check('অপেক্ষায় থাকা দোকান বেছেও ঢোকা যায় না', http('GET', '/orders')->status === 302);
+actAs($B['uid'], $B['bid']);
+check('অন্য দোকানের মালিক আবেদন দেখতে বা অনুমোদন দিতে পারে না', http('GET', '/admin/shops')->status === 403 && http('POST', '/admin/shops/' . $ns['id'] . '/approve')->status === 403 && DB::value('SELECT status FROM businesses WHERE id = ?', [$ns['id']]) === 'pending');
+check('তার মেনুতেও নেই', !str_contains(http('GET', '/')->body, '/admin/shops'));
+actAs($A['uid'], $A['bid']);
+$al = http('GET', '/admin/shops')->body;
+check('প্ল্যাটফর্ম মালিক আবেদন দেখে', str_contains($al, 'নতুন সেলার শপ') && str_contains(http('GET', '/')->body, '/admin/shops'));
+check('চালু দোকান ভুলে বাতিল হয় না', http('POST', '/admin/shops/' . $B['bid'] . '/reject')->status === 404);
+http('POST', '/admin/shops/' . $ns['id'] . '/approve');
+$_SESSION = ['user_id' => $nu, 'business_id' => null, '_csrf' => 'tok'];
+check('অনুমোদনের পর রিফ্রেশ করলেই প্যানেল খোলে', http('GET', '/business/select')->status === 302 && str_contains(http('GET', '/')->body, 'ড্যাশবোর্ড'));
+check('নতুন দোকান অন্যের অর্ডার দেখে না', !str_contains(http('GET', '/orders')->body, 'DNJ10') && http('GET', '/orders/' . $oid)->status === 404);
+Auth::logout();
+$_SESSION['_csrf'] = 'tok';
+for ($i = 0; $i < 9; $i++) { http('POST', '/register', ['phone' => '0175550002' . $i] + $su); }
+check('এক IP থেকে বারবার অ্যাকাউন্ট খোলা আটকায়', !DB::value('SELECT id FROM users WHERE phone = ?', ['01755500028']) && (int) DB::value("SELECT COUNT(*) FROM users WHERE phone LIKE '0175550002%'") < 9);
+actAs($A['uid'], $A['bid']);
+
 section('ভাষা: বাংলা | English');
 $lb = new App\Services\LangBuilder();
 $stale = $lb->sync(false);

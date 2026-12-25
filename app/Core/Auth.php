@@ -95,6 +95,21 @@ final class Auth
         return self::business()['role'] ?? null;
     }
 
+    /**
+     * প্ল্যাটফর্মের মালিক (নতুন দোকান অনুমোদন দেন)। is_super_admin কেউ না থাকলে সবচেয়ে পুরোনো অ্যাকাউন্ট।
+     */
+    public static function isPlatformAdmin(): bool
+    {
+        $u = self::user();
+        if (!$u) {
+            return false;
+        }
+        if ((int) $u['is_super_admin'] === 1) {
+            return true;
+        }
+        return !DB::value('SELECT id FROM users WHERE is_super_admin = 1 LIMIT 1') && (int) DB::value('SELECT MIN(id) FROM users') === (int) $u['id'];
+    }
+
     /** Meta অ্যাপ রিভিউয়ার — শুধু পরীক্ষার খসড়া দেখে */
     public static function isReviewer(): bool
     {
