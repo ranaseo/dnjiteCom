@@ -7,12 +7,14 @@ $biz = business();
 $myBusinesses = Auth::businesses();
 $newCount = (int) DB::value("SELECT COUNT(*) FROM orders WHERE business_id = ? AND status = 'new'", [$biz['id']]);
 $confirmedCount = (int) DB::value("SELECT COUNT(*) FROM orders WHERE business_id = ? AND status = 'confirmed'", [$biz['id']]);
+$messengerCount = (int) DB::value("SELECT COUNT(*) FROM messenger_drafts WHERE business_id = ? AND status = 'pending'", [$biz['id']]);
 $incompleteCount = (int) DB::value("SELECT COUNT(*) FROM incomplete_orders WHERE business_id = ? AND status = 'open'", [$biz['id']]);
 $returnCount = (int) DB::value("SELECT COUNT(*) FROM returns WHERE business_id = ? AND status = 'pending'", [$biz['id']]);
 $nav = [
     ['/', 'ড্যাশবোর্ড', 'M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10', null],
     ['/orders', 'অর্ডার', 'M4 6h16M4 12h16M4 18h10', 'orders.view', $newCount],
     ['/orders/create', 'নতুন অর্ডার', 'M12 5v14M5 12h14', 'orders.edit'],
+    ['/messenger', 'মেসেঞ্জার অর্ডার', 'M12 3C7 3 3 6.6 3 11.1c0 2.4 1.2 4.6 3.1 6.1V21l3.1-1.7c.9.3 1.8.4 2.8.4 5 0 9-3.6 9-8.1S17 3 12 3zM7.5 13l3-3.2 2 2 3-3.3-3 5.5-2-2z', 'orders.edit', $messengerCount],
     ['/incomplete-orders', 'অসম্পূর্ণ অর্ডার', 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2M12 12v3M12 18h.01', 'orders.edit', $incompleteCount],
     ['/fraud', 'ফ্রড চেক', 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z', 'fraud.check'],
     ['/courier', 'কুরিয়ার বুকিং', 'M3 7h11v10H3zM14 10h4l3 3v4h-7M7 20a2 2 0 100-4 2 2 0 000 4zM17 20a2 2 0 100-4 2 2 0 000 4z', 'courier.book', $confirmedCount],

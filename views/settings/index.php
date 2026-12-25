@@ -1,7 +1,7 @@
 <?php
 use App\Services\Couriers\Couriers;
 
-$tabs = ['general' => 'সাধারণ', 'couriers' => 'কুরিয়ার', 'sms' => 'SMS', 'telegram' => 'Telegram', 'gsheet' => 'Google Sheets', 'tracking' => 'বিজ্ঞাপন ট্র্যাকিং', 'fraud' => 'ফ্রড চেক', 'integrations' => 'ওয়েবসাইট সংযোগ'];
+$tabs = ['general' => 'সাধারণ', 'couriers' => 'কুরিয়ার', 'sms' => 'SMS', 'telegram' => 'Telegram', 'gsheet' => 'Google Sheets', 'messenger' => 'Messenger', 'tracking' => 'বিজ্ঞাপন ট্র্যাকিং', 'fraud' => 'ফ্রড চেক', 'integrations' => 'ওয়েবসাইট সংযোগ'];
 if (!isset($tabs[$tab])) {
     $tab = $tab === 'webhooks' ? 'couriers' : 'general';
 }
@@ -330,6 +330,34 @@ $outboxTable = function (array $rows, string $tab): string {
   <div class="card card-b">
     <h2 class="font-semibold mb-2">শেষ কয়েকটা পাঠানো</h2>
     <?= $outboxTable(array_values(array_filter($outbox, fn($r) => $r['kind'] === 'gsheet')), 'gsheet') ?>
+  </div>
+</div>
+<?php endif; ?>
+
+<?php if ($tab === 'messenger'): $hookUrl = url('webhook/messenger/' . $business['webhook_token']); ?>
+<div class="grid lg:grid-cols-2 gap-4">
+  <form method="post" action="<?= e(url('settings/messenger')) ?>" class="card card-b space-y-4">
+    <?= csrf_field() ?>
+    <h2 class="font-semibold">ফেসবুক পেজ → খসড়া অর্ডার</h2>
+    <p class="text-sm text-slate-600">কাস্টমার পেজের মেসেঞ্জারে মোবাইল নম্বর আর ঠিকানা দিলে "মেসেঞ্জার অর্ডার"-এ নিজে থেকে খসড়া আসবে। আপনি দেখে কনফার্ম করবেন — নিজে থেকে কোনো অর্ডার বা মেসেজ পাঠানো হয় না।</p>
+    <div><label class="label">Page ID</label><input name="messenger_page_id" class="input font-mono" value="<?= e($v['messenger_page_id']) ?>" placeholder="যেমন 102345678901234"><p class="hint">ফাঁকা রাখলে টোকেন থেকে নিজে বসবে</p></div>
+    <div><label class="label">Page Access Token</label><?= $secretWithClear('messenger_page_token', $v['messenger_page_token'], 'EA…') ?></div>
+    <div><label class="label">App Secret</label><?= $secretWithClear('messenger_app_secret', $v['messenger_app_secret'], '৩২ অক্ষর') ?><p class="hint">এটা দিয়ে যাচাই হয় মেসেজটা সত্যিই ফেসবুক থেকে এসেছে</p></div>
+    <label class="flex items-center gap-2"><input type="checkbox" name="messenger_on" value="1" <?= $v['messenger_on'] === '1' ? 'checked' : '' ?>> চালু</label>
+    <div class="flex flex-wrap gap-2"><button class="btn btn-primary">সেভ</button></div>
+  </form>
+  <div class="card card-b space-y-3">
+    <h2 class="font-semibold">Meta অ্যাপে যা বসাবেন</h2>
+    <div><div class="label">Callback URL</div><div class="flex gap-2"><input id="msgrHook" readonly class="input font-mono !text-xs" value="<?= e($hookUrl) ?>"><button type="button" class="btn btn-sm" data-copy="#msgrHook">কপি</button></div></div>
+    <div><div class="label">Verify token</div><div class="flex gap-2"><input id="msgrVerify" readonly class="input font-mono !text-xs" value="<?= e($messengerVerify) ?>"><button type="button" class="btn btn-sm" data-copy="#msgrVerify">কপি</button></div></div>
+    <ol class="text-xs text-slate-600 list-decimal pl-5 space-y-1">
+      <li>developers.facebook.com → My Apps → <b>Create App</b> (Business) → <b>Messenger</b> যোগ করুন</li>
+      <li>Messenger → Settings → <b>Webhooks</b>: উপরের Callback URL আর Verify token দিন → Verify and save; Fields-এ <b>messages</b> ও <b>message_echoes</b> টিক দিন</li>
+      <li>একই পেজে <b>Access Tokens</b> → পেজ যুক্ত করে <b>Generate token</b> → টোকেনটা বাঁ পাশে বসান</li>
+      <li>App settings → Basic → <b>App Secret</b> (Show) → বাঁ পাশে বসান → সেভ → নিচের "সংযোগ পরীক্ষা"</li>
+    </ol>
+    <form method="post" action="<?= e(url('settings/test-messenger')) ?>"><?= csrf_field() ?><button class="btn">সংযোগ পরীক্ষা ও পেজ যুক্ত করুন</button></form>
+    <p class="hint">নিজের পেজে (আপনি অ্যাপ আর পেজ দুটোর অ্যাডমিন) অ্যাপ "Development" মোডেই কাজ করে। অন্য দোকানের পেজের জন্য পরে Meta-র App Review লাগবে।</p>
   </div>
 </div>
 <?php endif; ?>

@@ -31,6 +31,8 @@ $r->get('/cron/courier-sync', [CronController::class, 'courierSync']);
 $r->post('/webhook/steadfast/{token}', [WebhookController::class, 'steadfast']);
 $r->post('/webhook/pathao/{token}', [WebhookController::class, 'pathao']);
 $r->post('/webhook/woocommerce/{token}', [WebhookController::class, 'woocommerce']);
+$r->get('/webhook/messenger/{token}', [App\Controllers\MessengerController::class, 'verify']);
+$r->post('/webhook/messenger/{token}', [App\Controllers\MessengerController::class, 'receive']);
 // ওয়েবসাইটের ব্রাউজার থেকে অসম্পূর্ণ চেকআউট (প্রকাশ্য কী দিয়ে, শুধু তালিকায় লেখে)
 $r->post('/collect/{key}', [CollectController::class, 'checkout']);
 
@@ -105,6 +107,12 @@ $r->group(['auth', 'csrf'], function ($r) {
     $r->post('/accounting/ad-spends/{id}/delete', [AccountingController::class, 'deleteSpend'], ['perm:expenses.manage']);
     $r->get('/reports/profit', [ReportController::class, 'profit'], ['perm:reports.profit']);
     $r->get('/activity', [ReportController::class, 'activity'], ['perm:settings.manage']);
+
+    // মেসেঞ্জার থেকে খসড়া অর্ডার
+    $r->get('/messenger', [App\Controllers\MessengerController::class, 'index'], ['perm:orders.edit']);
+    $r->get('/messenger/{id}', [App\Controllers\MessengerController::class, 'thread'], ['perm:orders.edit']);
+    $r->post('/messenger/{id}/convert', [App\Controllers\MessengerController::class, 'convert'], ['perm:orders.edit']);
+    $r->post('/messenger/{id}/dismiss', [App\Controllers\MessengerController::class, 'dismiss'], ['perm:orders.edit']);
 
     // অনলাইন স্টোর
     $r->get('/store', [StoreAdminController::class, 'index'], ['perm:settings.manage']);

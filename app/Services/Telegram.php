@@ -40,6 +40,26 @@ final class Telegram
         Outbox::push($bid, 'telegram', ['text' => self::message($order, $event)], "order:{$order['id']}:tg:{$event}");
     }
 
+    /** মেসেঞ্জারে নতুন খসড়া অর্ডার (নতুন অর্ডারের খবর চালু থাকলে) */
+    public static function onMessengerDraft(int $bid, int $draftId): void
+    {
+        if (!self::enabled($bid, 'new')) {
+            return;
+        }
+        $d = DB::one('SELECT * FROM messenger_drafts WHERE id = ?', [$draftId]);
+        if (!$d) {
+            return;
+        }
+        $h = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = implode("\n", array_filter([
+            '💬 <b>মেসেঞ্জারে নতুন খসড়া অর্ডার</b>',
+            'গ্রাহক: ' . $h($d['name'] ?: $d['profile_name'] ?: '—') . ' · ' . $h($d['phone']),
+            $d['address'] ? 'ঠিকানা: ' . $h(mb_substr((string) $d['address'], 0, 120)) : null,
+            'প্যানেলে "মেসেঞ্জার অর্ডার" থেকে কনফার্ম করুন',
+        ]));
+        Outbox::push($bid, 'telegram', ['text' => $text], "msgr:{$draftId}:tg");
+    }
+
     public static function message(array $order, string $event): string
     {
         $icon = ['new' => '🛒', 'cancelled' => '❌', 'delivered' => '✅', 'returned' => '↩️'][$event] ?? '•';

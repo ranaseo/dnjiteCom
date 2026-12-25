@@ -36,9 +36,10 @@ final class SettingsController
         ],
         'telegram' => ['telegram_bot_token', 'telegram_chat_id', 'telegram_on_new', 'telegram_on_cancelled', 'telegram_on_delivered', 'telegram_on_returned'],
         'gsheet' => ['gsheet_url', 'gsheet_on'],
+        'messenger' => ['messenger_page_id', 'messenger_page_token', 'messenger_app_secret', 'messenger_on'],
     ];
 
-    private const CHECKBOXES = ['pathao_sandbox', 'sms_enabled', 'sms_on_confirmed', 'sms_on_booked', 'telegram_on_new', 'telegram_on_cancelled', 'telegram_on_delivered', 'telegram_on_returned', 'gsheet_on'];
+    private const CHECKBOXES = ['pathao_sandbox', 'sms_enabled', 'sms_on_confirmed', 'sms_on_booked', 'telegram_on_new', 'telegram_on_cancelled', 'telegram_on_delivered', 'telegram_on_returned', 'gsheet_on', 'messenger_on'];
 
     public function index(Request $req): string
     {
@@ -80,6 +81,7 @@ final class SettingsController
             'trackingReady' => array_map(fn($p) => Tracking::configured($b, $p), array_combine(array_keys(Tracking::PLATFORMS), array_keys(Tracking::PLATFORMS))),
             'outbox' => in_array($req->str('tab'), ['tracking', 'telegram', 'gsheet'], true) ? Outbox::recent($b, 25) : [],
             'gsheetScript' => $req->str('tab') === 'gsheet' ? GoogleSheets::script($b) : '',
+            'messengerVerify' => $req->str('tab') === 'messenger' ? \App\Services\Messenger::verifyToken($b) : '',
         ]);
     }
 
@@ -103,6 +105,15 @@ final class SettingsController
         }
         if ($field === 'telegram_chat_id' && !preg_match('/^(-?\d{5,20}|@[A-Za-z0-9_]{5,32})$/', $val)) {
             throw new \InvalidArgumentException('Telegram chat id সংখ্যা (যেমন -1001234567890) অথবা @channelname');
+        }
+        if ($field === 'messenger_page_id' && !preg_match('/^\d{5,25}$/', $val)) {
+            throw new \InvalidArgumentException('Page ID শুধু সংখ্যা (পেজের About → Page transparency-তে থাকে)');
+        }
+        if ($field === 'messenger_app_secret' && !preg_match('/^[a-f0-9]{32}$/', $val)) {
+            throw new \InvalidArgumentException('App Secret ৩২ অক্ষরের (Meta অ্যাপ → App settings → Basic থেকে কপি করুন)');
+        }
+        if ($field === 'messenger_page_token' && !preg_match('/^EA[A-Za-z0-9]{40,}$/', $val)) {
+            throw new \InvalidArgumentException('Page Access Token EA দিয়ে শুরু হয় — আবার কপি করুন');
         }
         if ($field === 'gsheet_url' && !GoogleSheets::validUrl($val)) {
             throw new \InvalidArgumentException('Web App URL দেখতে এমন: https://script.google.com/macros/s/…/exec (Deploy → New deployment থেকে)');
@@ -128,6 +139,11 @@ final class SettingsController
         if (str_starts_with($section, 'test-')) {
             // পরীক্ষা: test-meta / test-tiktok / test-ga4 / test-telegram
             $what = substr($section, 5);
+            if ($what === 'messenger') {
+                $r = \App\Services\Messenger::test($b);
+                flash($r['ok'] ? 'success' : 'error', $r['message']);
+                redirect('/settings', ['tab' => 'messenger']);
+            }
             if ($what === 'gsheet') {
                 $o = DB::one('SELECT * FROM orders WHERE business_id = ? ORDER BY id DESC LIMIT 1', [$b]);
                 $row = $o ? GoogleSheets::row($o) : ['TEST', date('Y-m-d H:i'), 'পরীক্ষা', 'DNJ IT eCom', "'01700000000", '—', 'পরীক্ষামূলক সারি', 1, 0, 0, 0, 0, 0, 0, '', '', '', '', date('Y-m-d H:i')];

@@ -14,7 +14,7 @@ final class Settings
         'pathao_client_id', 'pathao_client_secret', 'pathao_username', 'pathao_password',
         'pathao_access_token', 'pathao_refresh_token', 'pathao_webhook_secret',
         'sms_api_key',
-        'meta_capi_token', 'tiktok_access_token', 'ga4_api_secret', 'telegram_bot_token', 'gsheet_url',
+        'meta_capi_token', 'tiktok_access_token', 'ga4_api_secret', 'telegram_bot_token', 'gsheet_url', 'messenger_page_token', 'messenger_app_secret',
     ];
 
     /** @var array<int,array<string,?string>> */

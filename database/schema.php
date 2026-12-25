@@ -469,4 +469,41 @@ return [
         ],
         'indexes' => [['business_id,spent_on', false]],
     ],
+    // ফেসবুক পেজের মেসেঞ্জার মেসেজ (ডুপ্লিকেট এড়াতে mid ইউনিক)
+    'messenger_messages' => [
+        'columns' => [
+            'id' => 'id',
+            'business_id' => 'fk',
+            'psid' => 'string:64',
+            'mid' => 'string:191',
+            'text' => 'text|null',
+            'from_page' => 'bool|default:0',
+            'created_at' => 'datetime|null',
+        ],
+        'indexes' => [['business_id,mid', true], ['business_id,psid', false]],
+    ],
+    // মেসেঞ্জারের কথোপকথন থেকে বানানো খসড়া অর্ডার (প্রতি কাস্টমারে একটা খোলা)
+    'messenger_drafts' => [
+        'columns' => [
+            'id' => 'id',
+            'business_id' => 'fk',
+            'psid' => 'string:64',
+            'profile_name' => 'string:120|null',
+            'name' => 'string:120|null',
+            'phone' => 'string:20|null',
+            'alt_phone' => 'string:20|null',
+            'address' => 'text|null',
+            'district' => 'string:60|null',
+            'product' => 'string:255|null',
+            'qty' => 'int|null',
+            'amount' => 'money|null',
+            'last_text' => 'text|null',
+            'messages' => 'int|default:0',
+            'status' => 'string:12|default:pending',
+            'order_id' => 'fk|null',
+            'created_at' => 'datetime|null',
+            'updated_at' => 'datetime|null',
+        ],
+        'indexes' => [['business_id,status', false], ['business_id,psid', false], ['business_id,phone', false]],
+    ],
 ];

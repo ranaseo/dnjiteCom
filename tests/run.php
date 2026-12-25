@@ -947,6 +947,67 @@ http('POST', '/profile', ['name' => 'Owner B', 'phone' => DB::value('SELECT phon
 check('অন্যের ইমেইল নেওয়া যায় না', DB::value('SELECT email FROM users WHERE id = ?', [$B['uid']]) !== 'ownera@example.com');
 actAs($A['uid'], $A['bid']);
 
+
+section('মেসেঞ্জার → খসড়া অর্ডার');
+actAs($A['uid'], $A['bid']);
+$bizA = DB::one('SELECT * FROM businesses WHERE id = ?', [$A['bid']]);
+$hook = '/webhook/messenger/' . $bizA['webhook_token'];
+$vtok = App\Services\Messenger::verifyToken($A['bid']);
+$r = http('GET', $hook . '?hub_mode=subscribe&hub_verify_token=' . $vtok . '&hub_challenge=CH123');
+check('Meta webhook যাচাই', $r->status === 200 && $r->body === 'CH123' && http('GET', $hook . '?hub_mode=subscribe&hub_verify_token=wrong&hub_challenge=x')->status === 403);
+$appSecret = str_repeat('ab12', 8);
+http('POST', '/settings/messenger', ['messenger_page_id' => '1122334455', 'messenger_page_token' => 'EAAB' . str_repeat('x', 60), 'messenger_app_secret' => $appSecret, 'messenger_on' => '1']);
+check('সেটিংস সেভ (টোকেন/সিক্রেট এনক্রিপ্ট)', App\Services\Messenger::enabled($A['bid']) && Settings::get($A['bid'], 'messenger_app_secret') === $appSecret && DB::value("SELECT encrypted FROM settings WHERE business_id = ? AND " . DB::ident('key') . " = 'messenger_page_token'", [$A['bid']]) == 1);
+http('POST', '/settings/messenger', ['messenger_page_id' => 'abc', 'messenger_on' => '1']);
+check('ভুল Page ID নেয় না', Settings::get($A['bid'], 'messenger_page_id') === '1122334455');
+$mkEvent = fn(string $mid, string $text, string $psid = 'PSID777', bool $echo = false, string $page = '1122334455') => json_encode(['object' => 'page', 'entry' => [['id' => $page, 'time' => time() * 1000, 'messaging' => [
+    $echo ? ['sender' => ['id' => $page], 'recipient' => ['id' => $psid], 'timestamp' => time() * 1000, 'message' => ['mid' => $mid, 'text' => $text, 'is_echo' => true]]
+          : ['sender' => ['id' => $psid], 'recipient' => ['id' => $page], 'timestamp' => time() * 1000, 'message' => ['mid' => $mid, 'text' => $text]],
+]]]], JSON_UNESCAPED_UNICODE);
+$send = function (string $body) use ($hook, $appSecret) {
+    return http('POST', $hook, [], ['Content-Type' => 'application/json', 'X-Hub-Signature-256' => 'sha256=' . hash_hmac('sha256', $body, $appSecret)], $body);
+};
+$b1 = $mkEvent('m.1', 'ভাই এটার দাম কত?');
+check('সই ছাড়া/ভুল সই নেয় না', http('POST', $hook, [], ['Content-Type' => 'application/json'], $b1)->status === 403 && http('POST', $hook, [], ['X-Hub-Signature-256' => 'sha256=00'], $b1)->status === 403);
+HttpClient::fake(fn($m, $url) => str_contains($url, '/PSID777') ? ['status' => 200, 'body' => '{"name":"Karim Uddin FB"}'] : ['status' => 404, 'body' => '{}']);
+$r = $send($b1);
+check('নম্বর ছাড়া মেসেজে খসড়া হয় না, মেসেজ জমা থাকে', $r->status === 200 && $r->body === 'EVENT_RECEIVED' && (int) DB::value('SELECT COUNT(*) FROM messenger_messages WHERE business_id = ?', [$A['bid']]) === 1 && !DB::value('SELECT id FROM messenger_drafts WHERE business_id = ?', [$A['bid']]));
+$send($mkEvent('m.2', "নাম: করিম উদ্দিন\n01755544433\nঠিকানা: বাসা ১২, রোড ৫, মিরপুর ১০, ঢাকা"));
+$d = DB::one('SELECT * FROM messenger_drafts WHERE business_id = ? AND psid = ?', [$A['bid'], 'PSID777']);
+check('নম্বর পেলে খসড়া: নাম, ফোন, ঠিকানা, ফেসবুক নাম', $d && $d['phone'] === '01755544433' && str_contains((string) $d['name'], 'করিম') && str_contains((string) $d['address'], 'মিরপুর') && $d['profile_name'] === 'Karim Uddin FB' && (int) $d['messages'] === 2);
+$send($mkEvent('m.2', "নাম: করিম উদ্দিন\n01755544433"));
+check('একই মেসেজ আবার এলে দুবার নয়', (int) DB::value('SELECT COUNT(*) FROM messenger_messages WHERE business_id = ?', [$A['bid']]) === 2);
+$send($mkEvent('m.3', 'জি ভাইয়া, ধন্যবাদ', 'PSID777', true));
+$send($mkEvent('m.4', '01811122233 ঢাকা', 'PSID999', false, '999999'));
+check('পেজের নিজের উত্তর জমা হয়, অন্য পেজের ইভেন্ট বাদ', (int) DB::value('SELECT COUNT(*) FROM messenger_messages WHERE business_id = ? AND from_page = 1', [$A['bid']]) === 1 && !DB::value('SELECT id FROM messenger_messages WHERE mid = ?', ['m.4']) && (int) DB::value('SELECT COUNT(*) FROM messenger_drafts WHERE business_id = ?', [$A['bid']]) === 1);
+$page = http('GET', '/messenger')->body;
+check('প্যানেলে খসড়া তালিকা ও কথোপকথন', str_contains($page, '01755544433') && str_contains($page, 'অর্ডার বানান') && str_contains(http('GET', '/messenger/' . $d['id'])->body, 'দাম কত') && str_contains(http('GET', '/')->body, 'মেসেঞ্জার অর্ডার'));
+$r = http('POST', '/messenger/' . $d['id'] . '/convert');
+check('অর্ডার বানান → ফর্মে সব বসানো', $r->status === 302 && str_contains($r->headers['Location'] ?? '', '/orders/create') && ($_SESSION['_prefill_order']['recipient_phone'] ?? '') === '01755544433' && ($_SESSION['_prefill_order']['source'] ?? '') === 'facebook');
+$f = http('GET', '/orders/create')->body;
+check('অর্ডারের ফর্মে নাম-ঠিকানা', str_contains($f, '01755544433') && str_contains($f, 'মিরপুর'));
+$mo = sampleOrder($A['bid'], '01755544433');
+check('একই নম্বরে অর্ডার হলে খসড়া শেষ', DB::value('SELECT status FROM messenger_drafts WHERE id = ?', [$d['id']]) === 'converted' && (int) DB::value('SELECT order_id FROM messenger_drafts WHERE id = ?', [$d['id']]) === $mo);
+$send($mkEvent('m.5', "আরেকটা লাগবে 01755544433"));
+check('৭ দিনের মধ্যে অর্ডার থাকলে নতুন খসড়া নয়', (int) DB::value("SELECT COUNT(*) FROM messenger_drafts WHERE business_id = ? AND status = 'pending'", [$A['bid']]) === 0);
+$send($mkEvent('m.6', "01922233344 রাজশাহী সদর, বাসা ৪", 'PSID555'));
+$d2 = DB::one("SELECT * FROM messenger_drafts WHERE business_id = ? AND psid = 'PSID555'", [$A['bid']]);
+actAs($B['uid'], $B['bid']);
+check('অন্য দোকান খসড়া ধরতে পারে না', http('POST', '/messenger/' . $d2['id'] . '/convert')->status === 404);
+actAs($A['uid'], $A['bid']);
+http('POST', '/messenger/' . $d2['id'] . '/dismiss');
+check('খসড়া বাদ দেওয়া', DB::value('SELECT status FROM messenger_drafts WHERE id = ?', [$d2['id']]) === 'dismissed');
+HttpClient::fake(function ($m, $url) {
+    if (str_contains($url, '/me?')) { return ['status' => 200, 'body' => '{"id":"1122334455","name":"DNJ-SHOP"}']; }
+    if (str_contains($url, '/subscribed_apps')) { return ['status' => 200, 'body' => '{"success":true}']; }
+    return ['status' => 404, 'body' => '{}'];
+});
+http('POST', '/settings/test-messenger');
+check('সংযোগ পরীক্ষা: পেজ যুক্ত (subscribed_apps)', str_contains(json_encode($_SESSION['_flash'] ?? $_SESSION, JSON_UNESCAPED_UNICODE), 'DNJ-SHOP') && str_contains(end(HttpClient::$sent)['url'], '/1122334455/subscribed_apps'));
+check('Messenger সেটিংস পেজ', str_contains(http('GET', '/settings?tab=messenger')->body, $vtok));
+HttpClient::fake(null);
+Settings::set($A['bid'], 'messenger_on', '0');
+
 section('সব পেজ চলে (HTTP ২০০)');
 actAs($A['uid'], $A['bid']);
 $pages = ['/', '/orders', '/orders/create', "/orders/$oid", '/fraud?phone=01755555555', '/customers', '/products', '/products/create', "/products/$pid/edit", '/courier', '/shipments', "/labels?orders=$oid", '/cod', '/cod/import', '/cod/1', '/expenses', '/reports/profit', '/accounting', '/accounting?tab=ads', '/activity', '/settings', '/settings?tab=couriers', '/settings?tab=sms', '/settings?tab=integrations', '/settings?tab=tracking', '/settings?tab=telegram', '/settings?tab=gsheet', '/incomplete-orders', '/returns', '/users', '/profile'];
