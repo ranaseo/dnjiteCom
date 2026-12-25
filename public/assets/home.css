@@ -1,0 +1,177 @@
+/* DNJ IT eCom হোমপেজ — প্যানেলের Tailwind থেকে আলাদা */
+@font-face { font-family: "Anek Bangla"; font-weight: 800; font-display: swap; src: url("fonts/anek-bangla-bengali-800-normal.woff2") format("woff2"); unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "Anek Bangla"; font-weight: 800; font-display: swap; src: url("fonts/anek-bangla-latin-800-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+@font-face { font-family: "Noto Sans Bengali"; font-weight: 400; font-display: swap; src: url("fonts/noto-sans-bengali-bengali-500-normal.woff2") format("woff2"); unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "Noto Sans Bengali"; font-weight: 400; font-display: swap; src: url("fonts/noto-sans-bengali-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+@font-face { font-family: "Noto Sans Bengali"; font-weight: 600; font-display: swap; src: url("fonts/noto-sans-bengali-bengali-700-normal.woff2") format("woff2"); unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "Noto Sans Bengali"; font-weight: 600; font-display: swap; src: url("fonts/noto-sans-bengali-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+
+:root {
+  --field: #0a5a3c;      /* ব্র্যান্ড সবুজ */
+  --field-deep: #07432d;
+  --ink: #0c2a1e;
+  --soft: #46604f;
+  --mist: #e9f3ed;
+  --tape: #ffc72c;       /* পার্সেলের টেপ */
+  --loss: #c4342a;
+  --chat: #0b74e8;
+  --line: #c9dbd0;
+  --head: "Anek Bangla", "Noto Sans Bengali", system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; scroll-padding-top: 80px; }
+body { font: 400 17px/1.7 "Noto Sans Bengali", system-ui, sans-serif; color: var(--ink); background: #fff; }
+a { color: inherit; }
+h1, h2 { font-family: var(--head); font-weight: 800; word-spacing: .08em; text-wrap: balance; }
+h2 { font-size: clamp(1.9rem, 1.2rem + 2.4vw, 3rem); line-height: 1.22; max-width: 20em; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--tape); outline-offset: 3px; }
+.wrap { width: min(1180px, 100% - 40px); margin-inline: auto; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 12px; top: 12px; z-index: 9; background: #fff; padding: 8px 14px; }
+
+/* উপরের বার */
+.top { background: var(--field); color: #fff; position: sticky; top: 0; z-index: 5; }
+.top-in { display: flex; align-items: center; gap: 28px; height: 68px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.1rem; text-decoration: none; white-space: nowrap; }
+.mark { width: 34px; height: 34px; display: grid; place-items: center; background: var(--tape); color: var(--ink); font: 800 1.25rem/1 var(--head); border-radius: 6px; }
+.nav { display: flex; gap: 24px; margin-left: 12px; margin-right: auto; }
+.nav a, .login { text-decoration: none; font-size: .98rem; }
+.nav a:hover, .login:hover { text-decoration: underline; text-underline-offset: 5px; }
+.lang { display: flex; font-size: .88rem; }
+.lang button { background: none; border: 0; padding: 6px 9px; cursor: pointer; color: #b9dcca; }
+.lang [aria-current] { color: #fff; font-weight: 600; box-shadow: inset 0 -2px var(--tape); }
+.login { font-weight: 600; white-space: nowrap; }
+
+/* হিরো */
+.hero { background: var(--field); color: #fff; overflow: hidden; }
+.hero-in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; padding: 72px 0 0; }
+.hero-copy { padding-bottom: 88px; align-self: center; }
+h1 { font-size: clamp(2.6rem, 1.3rem + 4.1vw, 4.4rem); line-height: 1.2; }
+.lead { margin-top: 22px; font-size: 1.14rem; color: #dcefe4; max-width: 31em; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+.btn { display: inline-block; padding: 14px 24px; font-weight: 600; text-decoration: none; border-radius: 6px; line-height: 1.4; }
+.btn-tape { background: var(--tape); color: var(--ink); }
+.btn-tape:hover { background: #ffd65e; }
+.btn-line { box-shadow: inset 0 0 0 2px #7fb79b; }
+.btn-line:hover { box-shadow: inset 0 0 0 2px #fff; }
+.hero :focus-visible { outline-color: #fff; }
+
+.demo { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 13fr); gap: 28px; align-items: end; }
+.inbox { display: grid; gap: 12px; padding-bottom: 48px; }
+.demo-hint { font-size: .92rem; color: #b9dcca; }
+.msg { text-align: left; background: var(--field-deep); color: #cfe6d9; border: 0; border-radius: 18px 18px 18px 4px; padding: 12px 16px; font-size: .88rem; line-height: 1.55; cursor: pointer; }
+.msg:hover { color: #fff; }
+.msg[aria-checked="true"] { background: var(--chat); color: #fff; }
+
+/* লেবেল: প্রিন্টারের ফাঁক দিয়ে নেমে আসে */
+.slot { border-top: 10px solid var(--field-deep); align-self: stretch; padding: 0 14px; overflow: hidden; }
+.label { background: #fff; color: #111; padding: 18px 20px 26px; min-height: 100%; display: flex; flex-direction: column; font-size: .95rem; line-height: 1.5; }
+.label.print { animation: print .55s cubic-bezier(.3, .8, .4, 1); }
+@keyframes print { from { transform: translateY(-100%); } to { transform: none; } }
+.lb-top { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 10px; border-bottom: 3px solid #111; }
+.lb-top b { font: 800 1.5rem/1.1 var(--head); }
+.lb-top span, .lb-k { font-size: .8rem; color: #555; }
+.lb-bar { padding: 14px 0 10px; border-bottom: 1px solid #111; }
+.lb-bar svg { display: block; width: auto; max-width: 100%; height: 52px; }
+.lb-code { font-size: .82rem; letter-spacing: .12em; }
+.lb-to { display: grid; padding: 14px 0; gap: 2px; min-height: 168px; align-content: start; font-size: 1.05rem; }
+.lb-from { display: grid; border-top: 1px solid #111; padding: 12px 0; margin-top: auto; }
+.lb-to strong { font: 800 1.5rem/1.3 var(--head); word-spacing: .08em; }
+.lb-phone { font-size: 1.1rem; font-weight: 600; }
+.lb-bot { border-top: 1px dashed #111; padding-top: 14px; display: grid; gap: 12px; }
+.lb-bot > div { display: grid; }
+.lb-cod { border: 3px solid #111; padding: 8px 14px; grid-template-columns: 1fr auto; align-items: center; }
+.lb-cod b { font: 800 2rem/1.1 var(--head); }
+
+/* ফ্রড চেক */
+section { scroll-margin-top: 68px; }
+.fraud { padding: 104px 0; }
+.two { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: 72px; align-items: center; }
+.two p { margin-top: 18px; color: var(--soft); max-width: 34em; }
+.person { padding: 20px 0; border-top: 2px solid var(--ink); display: grid; grid-template-columns: 1fr auto; gap: 4px 20px; align-items: center; }
+.p-id b { font-size: 1.12rem; font-weight: 600; margin-right: 12px; }
+.p-id span { font-weight: 600; }
+.ok .p-id span { color: var(--field); } .mid .p-id span { color: #8a5b00; } .bad .p-id span { color: var(--loss); }
+.person p { margin: 0; font-size: .95rem; grid-column: 1; }
+.boxes { display: flex; gap: 4px; grid-row: 1 / 3; grid-column: 2; }
+i.y, i.n { display: inline-block; width: 18px; height: 18px; }
+i.y { background: var(--field); }
+i.n { box-shadow: inset 0 0 0 2px var(--loss); }
+.key { display: flex; align-items: center; gap: 8px; font-size: .9rem; border-top: 2px solid var(--ink); padding-top: 14px; margin: 0 !important; max-width: none !important; }
+.key i.n { margin-left: 14px; }
+.key span { margin-left: auto; }
+
+/* লাভের হিসাব */
+.profit { background: var(--mist); padding: 96px 0; }
+.calc { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 4fr) minmax(0, 5fr); gap: 56px; margin-top: 44px; align-items: center; }
+.inputs { display: grid; gap: 12px; }
+.inputs label { display: flex; justify-content: space-between; align-items: center; gap: 14px; font-size: .98rem; }
+.tk { position: relative; flex: none; }
+.tk::before { content: "৳"; position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--soft); }
+.tk input { width: 118px; padding: 9px 10px 9px 32px; border: 1.5px solid var(--ink); border-radius: 4px; background: #fff; }
+.inputs .range { flex-wrap: wrap; margin-top: 8px; font-weight: 600; }
+.range output { font: 800 1.5rem/1 var(--head); }
+.range input { width: 100%; height: 30px; accent-color: var(--field); cursor: pointer; }
+.profit :focus-visible { outline-color: var(--chat); }
+.grid100 { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; max-width: 300px; }
+.grid100 i { width: auto; height: auto; aspect-ratio: 1; }
+.hundred p { margin-top: 12px; font-size: .95rem; }
+.result strong { display: block; font: 800 clamp(3.2rem, 2rem + 4vw, 5.4rem)/1.1 var(--head); color: var(--field); margin: 6px 0 8px; }
+.result strong.loss { color: var(--loss); }
+.result p { color: var(--soft); }
+.note { margin-top: 40px; font-size: .92rem; color: var(--soft); max-width: 46em; }
+
+/* প্যানেল */
+.panel { padding: 104px 0 96px; }
+.shot { margin: 36px 0 64px; }
+.shot img { display: block; width: 100%; height: auto; border: 1.5px solid var(--line); }
+.shot figcaption { font-size: .9rem; color: var(--soft); margin-top: 10px; }
+.feats { display: grid; grid-template-columns: 1fr 1fr; column-gap: 72px; }
+.feats > div { border-top: 1.5px solid var(--line); padding: 22px 0 28px; }
+.feats dt { font: 800 1.45rem/1.3 var(--head); word-spacing: .08em; }
+.feats dd { margin-top: 6px; color: var(--soft); }
+.soon { border-left: 6px solid var(--tape); padding: 4px 0 4px 18px; max-width: 44em; margin-top: 16px; }
+
+.end { background: var(--field); color: #fff; }
+.end-in { display: flex; justify-content: space-between; align-items: center; gap: 40px; padding: 72px 0; }
+.end .btn { flex: none; }
+.foot { background: var(--field-deep); color: #cfe6d9; font-size: .94rem; }
+.foot-in { display: flex; flex-wrap: wrap; gap: 10px 28px; padding: 26px 0; }
+.foot-in span { margin-right: auto; }
+
+@media (max-width: 1000px) {
+  .nav { display: none; }
+  .brand { margin-right: auto; }
+  .hero-in { grid-template-columns: minmax(0, 1fr); padding-top: 48px; gap: 40px; }
+  .hero-copy { padding-bottom: 0; }
+  .two { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .calc { grid-template-columns: 1fr 1fr; gap: 40px; }
+  .result { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  .top-in { gap: 12px; height: 60px; }
+  .brand { font-size: 1rem; }
+  .lang button { padding: 6px; }
+  .demo { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .inbox { padding-bottom: 0; grid-auto-flow: column; grid-auto-columns: 78%; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: -20px; padding-inline: 20px; scrollbar-width: none; }
+  .demo-hint { position: absolute; left: -999px; }
+  .msg { scroll-snap-align: center; }
+  .cta .btn { flex: 1 1 100%; text-align: center; }
+  .fraud, .profit, .panel { padding: 68px 0; }
+  .person { grid-template-columns: 1fr; }
+  .boxes { grid-row: auto; grid-column: 1; margin: 6px 0; }
+  .calc { grid-template-columns: minmax(0, 1fr); }
+  .grid100 { max-width: none; }
+  .feats { grid-template-columns: minmax(0, 1fr); }
+  .end-in { flex-direction: column; align-items: flex-start; padding: 56px 0; }
+  .foot-in span { flex-basis: 100%; }
+  .shot { margin-inline: -20px; overflow-x: auto; }
+  .shot img { width: 760px; max-width: none; }
+  .shot figcaption { padding-inline: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .label.print { animation: none; }
+}

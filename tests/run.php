@@ -1058,6 +1058,18 @@ check('মালিক আগের মতো সব খসড়া দেখ�
 check('টিম পাতায় রিভিউয়ার রোল আছে', str_contains(http('GET', '/users')->body, 'value="reviewer"'));
 
 
+section('হোমপেজ');
+Auth::logout();
+$hp = http('GET', '/');
+check('লগইন ছাড়া / খুললে হোমপেজ', $hp->status === 200 && str_contains($hp->body, 'ইনবক্সের মেসেজ থেকে') && str_contains($hp->body, '<link rel="canonical"') && !str_contains($hp->body, 'noindex'));
+check('নমুনা মেসেজগুলো আসল পার্সার ঠিক পড়ে', array_map(fn($m) => [($p = OrderParser::parse($m))['name'], $p['product'], $p['qty'], (int) $p['amount']], App\Controllers\HomeController::SAMPLES) === [['সুমাইয়া আক্তার', 'লাল থ্রি-পিস', 1, 1250], ['Rakib Hasan', 'Panjabi', 2, 2100], ['নুসরাত জাহান', 'জামদানি শাড়ি', 1, 3450]]);
+$_COOKIE['lang'] = 'en';
+check('ইংরেজি হোমপেজ', str_contains(http('GET', '/')->body, 'From an inbox message to a courier parcel'));
+unset($_COOKIE['lang']);
+check('প্যানেলের পাতা লগইন ছাড়া খোলে না', http('GET', '/orders')->status === 302);
+actAs($A['uid'], $A['bid']);
+check('লগইন থাকলে / তে ড্যাশবোর্ড', str_contains(http('GET', '/')->body, 'ড্যাশবোর্ড') && !str_contains(http('GET', '/')->body, 'ইনবক্সের মেসেজ থেকে'));
+
 section('ভাষা: বাংলা | English');
 $lb = new App\Services\LangBuilder();
 $stale = $lb->sync(false);

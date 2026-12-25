@@ -41,6 +41,8 @@ $r->get('/data-deletion', [App\Controllers\LegalController::class, 'dataDeletion
 $r->post('/collect/{key}', [CollectController::class, 'checkout']);
 
 $r->group(['csrf'], function ($r) {
+    // লগইন থাকলে ড্যাশবোর্ড, নইলে হোমপেজ
+    $r->get('/', [App\Controllers\HomeController::class, 'index']);
     $r->get('/login', [AuthController::class, 'showLogin'], ['guest']);
     $r->post('/login', [AuthController::class, 'login'], ['guest']);
     $r->get('/register', [AuthController::class, 'showRegister'], ['guest']);
@@ -53,8 +55,6 @@ $r->group(['auth', 'csrf'], function ($r) {
     $r->get('/business/select', [AuthController::class, 'selectBusiness']);
     $r->post('/business/select', [AuthController::class, 'switchBusiness']);
     $r->post('/business/create', [AuthController::class, 'createBusiness']);
-
-    $r->get('/', [DashboardController::class, 'index']);
 
     // অর্ডার
     $r->get('/orders', [OrderController::class, 'index'], ['perm:orders.view']);
