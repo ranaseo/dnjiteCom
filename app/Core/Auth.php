@@ -95,6 +95,12 @@ final class Auth
         return self::business()['role'] ?? null;
     }
 
+    /** Meta অ্যাপ রিভিউয়ার — শুধু পরীক্ষার খসড়া দেখে */
+    public static function isReviewer(): bool
+    {
+        return self::role() === 'reviewer';
+    }
+
     public static function switchBusiness(int $businessId): bool
     {
         $uid = self::id();

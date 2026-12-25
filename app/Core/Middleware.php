@@ -29,6 +29,12 @@ final class Middleware
         if (!Auth::business() && !str_starts_with($req->path, '/business')) {
             redirect('/business/select');
         }
+        if (Auth::isReviewer() && !\App\Services\Permissions::reviewerMay($req->method, $req->path)) {
+            if ($req->method === 'GET' && $req->path === '/') {
+                redirect('/messenger');
+            }
+            throw new HttpError(403, 'This test account can only open Messenger Orders. (এই টেস্ট অ্যাকাউন্টে শুধু মেসেঞ্জার অর্ডার খোলা)');
+        }
     }
 
     private static function csrf(Request $req): void

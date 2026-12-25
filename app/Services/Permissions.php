@@ -15,6 +15,7 @@ final class Permissions
         'moderator' => 'মডারেটর',
         'packer' => 'প্যাকার',
         'accountant' => 'হিসাবরক্ষক',
+        'reviewer' => 'রিভিউয়ার (শুধু টেস্ট)',
     ];
 
     public const PERMISSIONS = [
@@ -41,6 +42,20 @@ final class Permissions
         'accountant' => ['orders.view', 'cod.manage', 'expenses.manage', 'reports.profit', 'cost.view'],
     ];
 
+    /**
+     * রিভিউয়ার: Meta অ্যাপ রিভিউর জন্য বাইরের লোক। শুধু পরীক্ষার মেসেঞ্জার খসড়া দেখে, কিছু সেভ করতে পারে না।
+     * নিচের তালিকার বাইরে সব পাতা বন্ধ (Middleware::auth) — মালিকও অনুমতির ছক থেকে এটা বাড়াতে পারে না।
+     */
+    private const REVIEWER_PATHS = [
+        'GET' => '#^/(messenger|messenger/\d+|orders/create|business/select)$#',
+        'POST' => '#^/(messenger/\d+/convert|business/select)$#',
+    ];
+
+    public static function reviewerMay(string $method, string $path): bool
+    {
+        return isset(self::REVIEWER_PATHS[$method]) && preg_match(self::REVIEWER_PATHS[$method], $path) === 1;
+    }
+
     /** @var array<int,array<string,string[]>> */
     private static array $cache = [];
 
@@ -55,6 +70,9 @@ final class Permissions
     /** @return string[] */
     public static function forRole(string $role, int $businessId): array
     {
+        if ($role === 'reviewer') {
+            return ['orders.edit'];
+        }
         if (!isset(self::$cache[$businessId])) {
             $custom = Settings::get($businessId, 'role_permissions');
             $decoded = $custom ? json_decode($custom, true) : null;

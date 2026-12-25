@@ -18,7 +18,7 @@ $action = $order ? url('orders/' . $order['id']) : url('orders');
 <form method="post" action="<?= e($action) ?>" id="orderForm" class="grid lg:grid-cols-5 gap-4" autocomplete="off">
   <?= csrf_field() ?>
   <div class="lg:col-span-3 space-y-4">
-    <?php if (!$order): ?>
+    <?php if (!$order && empty($reviewer)): ?>
     <div class="card">
       <div class="card-h"><h2>মেসেজ পেস্ট করুন</h2><span class="text-xs text-slate-500">নাম, ফোন, ঠিকানা নিজে থেকে বসবে</span></div>
       <div class="card-b space-y-2">
@@ -107,6 +107,9 @@ $action = $order ? url('orders/' . $order['id']) : url('orders');
       </dl>
     </div>
 
+    <?php if (!empty($reviewer)): ?>
+    <div class="rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-sm px-3 py-2">Test account: the form is filled in from the Messenger message. Saving is turned off for this account.</div>
+    <?php else: ?>
     <div class="flex flex-wrap gap-2">
       <button class="btn btn-primary flex-1">সেভ করুন</button>
       <?php if (!$order && can('orders.confirm')): ?>
@@ -114,6 +117,7 @@ $action = $order ? url('orders/' . $order['id']) : url('orders');
       <?php endif; ?>
       <?php if (!$order): ?><button name="after" value="new" class="btn w-full">সেভ করে আরেকটা নিন</button><?php endif; ?>
     </div>
+    <?php endif; ?>
   </div>
 </form>
 <script>

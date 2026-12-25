@@ -5,7 +5,9 @@
     <a href="<?= e(url('messenger', ['tab' => 'done'])) ?>" class="tab <?= $tab === 'done' ? 'tab-on' : '' ?>">শেষ হয়েছে</a>
   </div>
 </div>
-<?php if (!$connected): ?>
+<?php if ($reviewer): ?>
+<div class="card card-b bg-sky-50 border-sky-200 text-sm">Test account for app review. Send the test message to the Page (Name: Test User, 01712345678, address), then refresh this page. Only test drafts are shown here. <b>পুরো কথোপকথন</b> = Full conversation, <b>অর্ডার বানান</b> = Create order.</div>
+<?php elseif (!$connected): ?>
 <div class="card card-b bg-amber-50 border-amber-200 text-sm">ফেসবুক পেজ এখনো যুক্ত হয়নি। <a class="text-emerald-700 font-medium" href="<?= e(url('settings', ['tab' => 'messenger'])) ?>">সেটিংস → Messenger</a> থেকে পেজ যুক্ত করুন — তারপর কাস্টমার মেসেঞ্জারে মোবাইল নম্বর আর ঠিকানা দিলে এখানে নিজে থেকে খসড়া অর্ডার আসবে।</div>
 <?php endif; ?>
 <p class="text-sm text-slate-500">কাস্টমার পেজে মোবাইল নম্বর দিলে তার শেষ ৪৮ ঘণ্টার মেসেজ থেকে নাম, ঠিকানা, পণ্য আলাদা করে খসড়া বানানো হয়। দেখে "অর্ডার বানান" চাপুন — ফর্মে সব বসানো থাকবে, পণ্য বাছাই করে সেভ করুন। একই নম্বরে অর্ডার হলে খসড়া নিজে থেকে "শেষ হয়েছে"-তে যায়।</p>
@@ -27,7 +29,7 @@
         <td class="whitespace-nowrap text-sm"><?php if ($fr && $fr['total'] > 0): ?><span class="badge <?= $fr['rate'] >= 80 ? 'bg-green-100 text-green-800' : ($fr['rate'] >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800') ?>"><?= bn($fr['rate']) ?>%</span> <span class="text-xs text-slate-500"><?= bn($fr['delivered']) ?>/<?= bn($fr['total']) ?></span><?php else: ?><span class="text-xs text-slate-400">নতুন গ্রাহক</span><?php endif; ?></td>
         <td class="text-right whitespace-nowrap">
           <form method="post" action="<?= e(url('messenger/' . $r['id'] . '/convert')) ?>" class="inline"><?= csrf_field() ?><button class="btn btn-sm btn-primary">অর্ডার বানান</button></form>
-          <form method="post" action="<?= e(url('messenger/' . $r['id'] . '/dismiss')) ?>" class="inline"><?= csrf_field() ?><button class="btn btn-sm">বাদ</button></form>
+          <?php if (!$reviewer): ?><form method="post" action="<?= e(url('messenger/' . $r['id'] . '/dismiss')) ?>" class="inline"><?= csrf_field() ?><button class="btn btn-sm">বাদ</button></form><?php endif; ?>
         </td>
         <?php else: ?>
         <td class="text-sm"><?= $r['status'] === 'converted' ? '<span class="badge bg-green-100 text-green-800">অর্ডার ' . e((string) $r['invoice']) . '</span>' : '<span class="badge bg-slate-100 text-slate-600">বাদ দেওয়া</span>' ?></td>

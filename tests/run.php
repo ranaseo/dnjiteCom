@@ -1019,6 +1019,45 @@ check('Messenger সেটিংস পেজ', str_contains(http('GET', '/setti
 HttpClient::fake(null);
 Settings::set($A['bid'], 'messenger_on', '0');
 
+section('রিভিউয়ার রোল (Meta অ্যাপ রিভিউ)');
+$rv = DB::insert('users', ['name' => 'Meta Reviewer', 'phone' => '01700000088', 'password' => password_hash('x', PASSWORD_DEFAULT), 'created_at' => now(), 'updated_at' => now()]);
+DB::insert('business_user', ['business_id' => $A['bid'], 'user_id' => $rv, 'role' => 'reviewer', 'created_at' => now()]);
+$mkDraft = fn(string $n, string $ph, string $ps) => DB::insert('messenger_drafts', ['business_id' => $A['bid'], 'psid' => $ps, 'name' => $n, 'phone' => $ph, 'address' => 'ঠিকানা ' . $n, 'last_text' => 'x', 'messages' => 1, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+$dReal = $mkDraft('আসল কাস্টমার', '01799988877', 'psid-real');
+$dTest = $mkDraft('Test User', '01712345678', 'psid-test');
+$dRealDone = $mkDraft('পুরোনো কাস্টমার', '01799988866', 'psid-real2');
+DB::update('messenger_drafts', ['status' => 'dismissed'], ['id' => $dRealDone]);
+actAs($rv, $A['bid']);
+$pg = http('GET', '/messenger');
+check('রিভিউয়ার শুধু টেস্ট খসড়া দেখে', $pg->status === 200 && str_contains($pg->body, 'Test User') && !str_contains($pg->body, '01799988877') && !str_contains($pg->body, '01755544433'));
+check('রিভিউয়ারের মেনুতে আর কিছু নেই', !str_contains($pg->body, 'ড্যাশবোর্ড') && !str_contains($pg->body, 'অসম্পূর্ণ অর্ডার') && !str_contains($pg->body, '/profile'));
+check('শেষ হওয়া তালিকাতেও আসল কাস্টমার নেই', !str_contains(http('GET', '/messenger?tab=done')->body, '01799988866'));
+check('আসল কাস্টমারের কথোপকথন ৪০৪', http('GET', '/messenger/' . $dReal)->status === 404 && http('GET', '/messenger/' . $dTest)->status === 200);
+check('আসল খসড়া অর্ডারে নিতে পারে না', http('POST', '/messenger/' . $dReal . '/convert')->status === 404);
+$cv = http('POST', '/messenger/' . $dTest . '/convert');
+$fm = http('GET', '/orders/create');
+check('টেস্ট খসড়া থেকে ভরা ফর্ম দেখে, সেভ বোতাম নেই', $cv->status === 302 && $fm->status === 200 && str_contains($fm->body, '01712345678') && !str_contains($fm->body, 'সেভ করুন</button>'));
+$before = (int) DB::value('SELECT COUNT(*) FROM orders');
+$sv = http('POST', '/orders', ['recipient_name' => 'x', 'recipient_phone' => '01712345678', 'recipient_address' => 'বাসা ১২, মিরপুর ১০, ঢাকা', 'items' => [['name' => 'a', 'qty' => 1, 'price' => 1]]]);
+check('সরাসরি POST করেও অর্ডার সেভ হয় না', $sv->status === 403 && (int) DB::value('SELECT COUNT(*) FROM orders') === $before);
+check('/ খুললে মেসেঞ্জারে যায়', http('GET', '/')->status === 302);
+// auth গ্রুপের প্রতিটা রুট ধরে: অনুমোদিত তালিকা ছাড়া সব ৪০৩
+preg_match_all('/\$r->(get|post)\(\'([^\']+)\'/', substr($rt = file_get_contents(__DIR__ . '/../app/routes.php'), strpos($rt, "group(['auth', 'csrf']")), $mm, PREG_SET_ORDER);
+$open = [];
+foreach ($mm as $m) {
+    $path = preg_replace('/\{[a-z_]+\}/', '1', $m[2]);
+    if (Permissions::reviewerMay(strtoupper($m[1]), $path) || $path === '/') { continue; }
+    actAs($rv, $A['bid']);
+    if (http(strtoupper($m[1]), $path)->status !== 403) { $open[] = $m[1] . ' ' . $path; }
+}
+check('বাকি সব রুট রিভিউয়ারের জন্য বন্ধ (' . count($mm) . 'টা দেখা হয়েছে)', count($mm) > 80 && $open === [], implode(', ', $open));
+actAs($A['uid'], $A['bid']);
+Permissions::save($A['bid'], ['reviewer' => array_keys(Permissions::PERMISSIONS)]);
+check('অনুমতির ছক দিয়ে রিভিউয়ারের ক্ষমতা বাড়ে না', Permissions::forRole('reviewer', $A['bid']) === ['orders.edit']);
+check('মালিক আগের মতো সব খসড়া দেখে', str_contains(http('GET', '/messenger')->body, '01799988877'));
+check('টিম পাতায় রিভিউয়ার রোল আছে', str_contains(http('GET', '/users')->body, 'value="reviewer"'));
+
+
 section('সব পেজ চলে (HTTP ২০০)');
 actAs($A['uid'], $A['bid']);
 $pages = ['/', '/orders', '/orders/create', "/orders/$oid", '/fraud?phone=01755555555', '/customers', '/products', '/products/create', "/products/$pid/edit", '/courier', '/shipments', "/labels?orders=$oid", '/cod', '/cod/import', '/cod/1', '/expenses', '/reports/profit', '/accounting', '/accounting?tab=ads', '/activity', '/settings', '/settings?tab=couriers', '/settings?tab=sms', '/settings?tab=integrations', '/settings?tab=tracking', '/settings?tab=telegram', '/settings?tab=gsheet', '/incomplete-orders', '/returns', '/users', '/profile'];

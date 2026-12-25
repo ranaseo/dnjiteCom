@@ -8,6 +8,6 @@
 <?php if ($d['status'] === 'pending'): ?>
 <div class="flex gap-2">
   <form method="post" action="<?= e(url('messenger/' . $d['id'] . '/convert')) ?>"><?= csrf_field() ?><button class="btn btn-primary">অর্ডার বানান</button></form>
-  <form method="post" action="<?= e(url('messenger/' . $d['id'] . '/dismiss')) ?>"><?= csrf_field() ?><button class="btn">বাদ দিন</button></form>
+  <?php if (!$reviewer): ?><form method="post" action="<?= e(url('messenger/' . $d['id'] . '/dismiss')) ?>"><?= csrf_field() ?><button class="btn">বাদ দিন</button></form><?php endif; ?>
 </div>
 <?php endif; ?>

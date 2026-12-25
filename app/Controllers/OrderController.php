@@ -98,8 +98,9 @@ final class OrderController
             'order' => null,
             'items' => [],
             'defaultDelivery' => (float) Settings::get(bid(), 'default_delivery_charge', '0'),
-            'pathaoReady' => Couriers::make('pathao', bid())->isConfigured(),
-            'products' => DB::all('SELECT id, name, sku, sale_price, stock FROM products WHERE business_id = ? AND is_active = 1 ORDER BY name LIMIT 1000', [bid()]),
+            'pathaoReady' => !Auth::isReviewer() && Couriers::make('pathao', bid())->isConfigured(),
+            'products' => Auth::isReviewer() ? [] : DB::all('SELECT id, name, sku, sale_price, stock FROM products WHERE business_id = ? AND is_active = 1 ORDER BY name LIMIT 1000', [bid()]),
+            'reviewer' => Auth::isReviewer(),
         ]);
     }
 

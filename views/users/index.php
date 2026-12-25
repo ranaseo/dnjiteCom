@@ -29,7 +29,7 @@
     <?= csrf_field() ?><h2 class="font-semibold">স্টাফ যোগ করুন</h2>
     <div><label class="label">নাম</label><input name="name" class="input" required></div>
     <div><label class="label">মোবাইল (লগইনের জন্য)</label><input name="phone" class="input" required placeholder="01XXXXXXXXX"></div>
-    <div><label class="label">রোল</label><select name="role" class="input"><?php foreach (Permissions::ROLES as $k => $l): if ($k === 'owner') continue; ?><option value="<?= e($k) ?>"><?= e($l) ?></option><?php endforeach; ?></select></div>
+    <div><label class="label">রোল</label><select name="role" class="input"><?php foreach (Permissions::ROLES as $k => $l): if ($k === 'owner') continue; ?><option value="<?= e($k) ?>"><?= e($l) ?></option><?php endforeach; ?></select><p class="hint">রিভিউয়ার শুধু পরীক্ষার মেসেঞ্জার খসড়া দেখে, আসল কাস্টমারের তথ্য দেখে না, কিছু সেভও করতে পারে না।</p></div>
     <div><label class="label">পাসওয়ার্ড</label><input name="password" type="password" class="input" minlength="8" autocomplete="new-password"><p class="hint">নতুন হলে লাগবে; অন্য দোকানে আগে থেকে থাকলে খালি রাখুন</p></div>
     <button class="btn btn-primary w-full">যোগ করুন</button>
   </form>

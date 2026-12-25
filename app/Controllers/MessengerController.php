@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\Auth;
 use App\Core\DB;
 use App\Core\HttpError;
 use App\Core\Request;
@@ -50,37 +51,45 @@ final class MessengerController
         return new Response('EVENT_RECEIVED', 200, ['Content-Type' => 'text/plain']);
     }
 
+    /** রিভিউয়ার শুধু পরীক্ষার খসড়া দেখে — আসল কাস্টমারের তথ্য কখনো না */
+    private function scope(string $alias = ''): string
+    {
+        return Auth::isReviewer() ? " AND (lower({$alias}name) = 'test user' OR {$alias}phone = '01712345678')" : '';
+    }
+
     public function index(Request $req): string
     {
         $b = bid();
+        $sc = $this->scope();
         $tab = in_array($req->str('tab'), ['pending', 'done'], true) ? $req->str('tab') : 'pending';
         $rows = $tab === 'pending'
-            ? DB::all("SELECT * FROM messenger_drafts WHERE business_id = ? AND status = 'pending' ORDER BY updated_at DESC LIMIT 200", [$b])
-            : DB::all("SELECT d.*, o.invoice FROM messenger_drafts d LEFT JOIN orders o ON o.id = d.order_id WHERE d.business_id = ? AND d.status <> 'pending' ORDER BY d.updated_at DESC LIMIT 100", [$b]);
+            ? DB::all("SELECT * FROM messenger_drafts WHERE business_id = ? AND status = 'pending'$sc ORDER BY updated_at DESC LIMIT 200", [$b])
+            : DB::all("SELECT d.*, o.invoice FROM messenger_drafts d LEFT JOIN orders o ON o.id = d.order_id WHERE d.business_id = ? AND d.status <> 'pending'{$this->scope('d.')} ORDER BY d.updated_at DESC LIMIT 100", [$b]);
         $ratios = [];
         foreach ($rows as $r) {
-            if ($r['phone'] && $tab === 'pending') {
+            if ($r['phone'] && $tab === 'pending' && !Auth::isReviewer()) {
                 $ratios[$r['id']] = FraudService::check($b, (string) $r['phone'], false, false);
             }
         }
         return view('messenger/index', [
             'title' => 'মেসেঞ্জার অর্ডার', 'tab' => $tab, 'rows' => $rows, 'ratios' => $ratios,
             'connected' => Messenger::enabled($b) && Settings::get($b, 'messenger_page_token', '') !== '',
-            'pendingCount' => (int) DB::value("SELECT COUNT(*) FROM messenger_drafts WHERE business_id = ? AND status = 'pending'", [$b]),
+            'pendingCount' => (int) DB::value("SELECT COUNT(*) FROM messenger_drafts WHERE business_id = ? AND status = 'pending'$sc", [$b]),
+            'reviewer' => Auth::isReviewer(),
         ]);
     }
 
     /** কথোপকথনের মেসেজগুলো (খসড়ার পাশে দেখাতে) */
     public function thread(Request $req, string $id): string
     {
-        $d = DB::one('SELECT * FROM messenger_drafts WHERE id = ? AND business_id = ?', [(int) $id, bid()]) ?? throw new HttpError(404);
+        $d = DB::one('SELECT * FROM messenger_drafts WHERE id = ? AND business_id = ?' . $this->scope(), [(int) $id, bid()]) ?? throw new HttpError(404);
         $msgs = DB::all('SELECT text, from_page, created_at FROM messenger_messages WHERE business_id = ? AND psid = ? ORDER BY id DESC LIMIT 40', [bid(), $d['psid']]);
-        return view('messenger/thread', ['title' => 'মেসেঞ্জার কথোপকথন', 'd' => $d, 'msgs' => array_reverse($msgs)]);
+        return view('messenger/thread', ['title' => 'মেসেঞ্জার কথোপকথন', 'd' => $d, 'msgs' => array_reverse($msgs), 'reviewer' => Auth::isReviewer()]);
     }
 
     public function convert(Request $req, string $id): never
     {
-        $d = DB::one("SELECT * FROM messenger_drafts WHERE id = ? AND business_id = ? AND status = 'pending'", [(int) $id, bid()]) ?? throw new HttpError(404);
+        $d = DB::one("SELECT * FROM messenger_drafts WHERE id = ? AND business_id = ? AND status = 'pending'" . $this->scope(), [(int) $id, bid()]) ?? throw new HttpError(404);
         $raw = implode("\n", array_column(DB::all('SELECT text FROM messenger_messages WHERE business_id = ? AND psid = ? AND from_page = 0 ORDER BY id DESC LIMIT 12', [bid(), $d['psid']]), 'text'));
         $_SESSION['_prefill_order'] = [
             'recipient_name' => (string) ($d['name'] ?: $d['profile_name']), 'recipient_phone' => (string) $d['phone'],
