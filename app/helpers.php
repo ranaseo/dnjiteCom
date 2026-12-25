@@ -16,6 +16,12 @@ function e(mixed $value): string
     return htmlspecialchars((string)($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+/** ইংরেজি টেমপ্লেটে e()-র জায়গায়: প্যানেলের নিজের লেবেল হলে অনুবাদ, নইলে হুবহু */
+function te(mixed $value): string
+{
+    return e(App\Services\Lang::tr((string) ($value ?? '')));
+}
+
 function now(): string
 {
     return date('Y-m-d H:i:s');
@@ -125,6 +131,9 @@ function can(string $permission): bool
 /** ইংরেজি সংখ্যাকে বাংলা সংখ্যায় */
 function bn(mixed $value): string
 {
+    if (App\Services\Lang::active()) {
+        return en_digits((string) $value);
+    }
     return strtr((string) $value, ['0' => '০', '1' => '১', '2' => '২', '3' => '৩', '4' => '৪', '5' => '৫', '6' => '৬', '7' => '৭', '8' => '৮', '9' => '৯']);
 }
 
@@ -153,6 +162,9 @@ function bn_date(?string $datetime, bool $withTime = false): string
         return e($datetime);
     }
     $months = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
+    if (App\Services\Lang::active()) {
+        return date('j M' . (date('Y', $ts) !== date('Y') ? ' Y' : '') . ($withTime ? ', g:i A' : ''), $ts);
+    }
     $s = bn(date('j', $ts)) . ' ' . $months[(int) date('n', $ts) - 1];
     if (date('Y', $ts) !== date('Y')) {
         $s .= ' ' . bn(date('Y', $ts));
@@ -197,5 +209,5 @@ function status_label(string $status): string
 
 function status_badge(string $status): string
 {
-    return '<span class="badge ' . App\Services\OrderStatus::color($status) . '">' . e(status_label($status)) . '</span>';
+    return '<span class="badge ' . App\Services\OrderStatus::color($status) . '">' . (App\Services\Lang::active() ? te(status_label($status)) : e(status_label($status))) . '</span>';
 }

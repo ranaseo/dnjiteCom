@@ -38,7 +38,7 @@ final class Kernel
         try {
             $res = self::router()->dispatch($req);
             unset($_SESSION['_old']);
-            return $res;
+            return self::localize($req, $res);
         } catch (HttpRedirect $r) {
             return new Response('', 302, ['Location' => $r->location]);
         } catch (HttpError $e) {
@@ -53,12 +53,22 @@ final class Kernel
                 return new Response('', 302, ['Location' => ($host && $host === parse_url('http://' . ($req->header('host') ?? ''), PHP_URL_HOST)) ? $ref : url('/')]);
             }
             if ($req->wantsJson() && !($e instanceof \PDOException)) {
-                return Response::json(['ok' => false, 'error' => $e->getMessage()], 422);
+                return self::localize($req, Response::json(['ok' => false, 'error' => $e->getMessage()], 422));
             }
             return self::fatal($req, $e);
         } catch (\Throwable $e) {
             return self::fatal($req, $e);
         }
+    }
+
+    /** ইংরেজি বেছে নিলে প্যানেলের JSON বার্তাও ইংরেজিতে */
+    private static function localize(Request $req, Response $res): Response
+    {
+        if (!str_contains($res->headers['Content-Type'] ?? '', 'json') || preg_match('#^/(webhook|cron|collect|health)#', $req->path) || !\App\Services\Lang::isEnglish()) {
+            return $res;
+        }
+        $data = json_decode($res->body, true);
+        return is_array($data) ? Response::json(\App\Services\Lang::json($data), $res->status) : $res;
     }
 
     /**

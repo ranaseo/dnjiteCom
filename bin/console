@@ -34,6 +34,16 @@ switch ($cmd) {
         out('APP_KEY তৈরি হয়েছে।');
         break;
 
+    case 'lang:build':
+        // প্যানেলের বাংলা লেখা বদলালে ইংরেজি পাতা আবার বানাতে
+        $lb = new App\Services\LangBuilder();
+        $changed = $lb->sync(true);
+        echo count($changed) . " files updated\n";
+        foreach ($lb->missing as $k => $f) {
+            echo "অনুবাদ নেই [$f]: $k\n";
+        }
+        break;
+
     case 'migrate':
         $log = Migrator::run(require BASE_PATH . '/database/schema.php');
         Migrator::auto();
@@ -96,6 +106,7 @@ switch ($cmd) {
         out(<<<TXT
 DNJ IT eCom কনসোল
   key:generate           .env-এ APP_KEY বানায়
+  lang:build             ইংরেজি পাতা (views/_en, app.en.js) আবার বানায়
   migrate                ডেটাবেস টেবিল তৈরি/আপডেট
   user:create            প্রথম মালিক ও দোকান তৈরি
   business:add           একই মালিকের আরেকটা দোকান

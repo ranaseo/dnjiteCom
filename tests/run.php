@@ -1058,6 +1058,37 @@ check('মালিক আগের মতো সব খসড়া দেখ�
 check('টিম পাতায় রিভিউয়ার রোল আছে', str_contains(http('GET', '/users')->body, 'value="reviewer"'));
 
 
+section('ভাষা: বাংলা | English');
+$lb = new App\Services\LangBuilder();
+$stale = $lb->sync(false);
+check('সব লেখার ইংরেজি আছে', $lb->missing === [], implode(' | ', array_slice(array_keys($lb->missing), 0, 5)));
+check('views/_en আর app.en.js হালনাগাদ (নইলে: php bin/console lang:build)', $stale === [], implode(', ', array_slice($stale, 0, 5)));
+actAs($A['uid'], $A['bid']);
+unset($_COOKIE['lang']);
+check('ডিফল্ট বাংলা', str_contains(http('GET', '/')->body, 'ড্যাশবোর্ড') && str_contains(http('GET', '/')->body, '<html lang="bn">'));
+http('POST', '/lang', ['lang' => 'xx']);
+check('অজানা ভাষা নেয় না', !isset($_COOKIE['lang']));
+$lr = http('POST', '/lang', ['lang' => 'en']);
+$en = http('GET', '/');
+check('সুইচ চাপলে ইংরেজি', $lr->status === 302 && ($_COOKIE['lang'] ?? '') === 'en' && str_contains($en->body, 'Dashboard') && str_contains($en->body, '<html lang="en">') && !str_contains($en->body, 'ড্যাশবোর্ড') && str_contains($en->body, 'app.en.js'));
+$leo = OrderService::create($A['bid'], ['recipient_name' => 'নতুন', 'recipient_phone' => '01766655544', 'recipient_address' => 'বাসা ১২, রোড ৫, মিরপুর ১০, ঢাকা', 'delivery_charge' => 60, 'note' => 'বাতিল'], [['name' => 'কুরিয়ার ব্যাগ', 'qty' => 2, 'price' => 500]]);
+$ls = http('GET', '/orders/' . $leo)->body;
+check('গ্রাহকের ঠিকানা আর পণ্যের নাম অনুবাদ হয় না', str_contains($ls, 'বাসা ১২, রোড ৫, মিরপুর ১০, ঢাকা') && str_contains($ls, 'কুরিয়ার ব্যাগ'));
+$le = http('GET', '/orders/' . $leo . '/edit')->body;
+check('ফর্মের ঘরের মান অনুবাদ হয় না (সেভ হলেও ঠিক থাকে)', str_contains($le, 'value="নতুন"') && str_contains($le, 'value="বাতিল"') && str_contains($le, 'Mobile number'));
+check('স্ট্যাটাস, টাকা ও তারিখ ইংরেজিতে', str_contains($ls, '৳1,060') && preg_match('/>\s*New\s*</', $ls) === 1 && str_contains($ls, 'Confirm') && !str_contains($ls, 'কনফার্ম'));
+http('POST', '/orders/' . $leo . '/status', ['status' => 'hold']);
+check('সেভের বার্তা ইংরেজিতে (ভেতরের অংশসহ)', str_contains(http('GET', '/orders/' . $leo)->body, 'Status: On hold'));
+check('JSON বার্তা ইংরেজিতে', str_contains(http('GET', '/api/fraud?phone=12', [], ['accept' => 'application/json'])->body, 'Enter a valid mobile number'));
+check('Telegram বার্তা বাংলাতেই থাকে', str_contains(App\Services\Telegram::message(OrderService::find($A['bid'], $leo), 'new'), 'গ্রাহক:'));
+check('tr(): অচেনা লেখা হুবহু ফেরে', App\Services\Lang::tr('রহিম উদ্দিন') === 'রহিম উদ্দিন' && App\Services\Lang::tr('"নতুন" থেকে "কনফার্ম" করা যাবে না') === 'Can\'t change from "New" to "Confirmed"');
+unset($_COOKIE['lang']);
+actAs($rv, $A['bid']);
+check('রিভিউয়ার নিজে থেকেই ইংরেজি দেখে', str_contains(http('GET', '/messenger')->body, 'Messenger orders'));
+actAs($A['uid'], $A['bid']);
+check('আবার বাংলায় ফেরে', str_contains(http('GET', '/')->body, 'ড্যাশবোর্ড'));
+
+
 section('সব পেজ চলে (HTTP ২০০)');
 actAs($A['uid'], $A['bid']);
 $pages = ['/', '/orders', '/orders/create', "/orders/$oid", '/fraud?phone=01755555555', '/customers', '/products', '/products/create', "/products/$pid/edit", '/courier', '/shipments', "/labels?orders=$oid", '/cod', '/cod/import', '/cod/1', '/expenses', '/reports/profit', '/accounting', '/accounting?tab=ads', '/activity', '/settings', '/settings?tab=couriers', '/settings?tab=sms', '/settings?tab=integrations', '/settings?tab=tracking', '/settings?tab=telegram', '/settings?tab=gsheet', '/incomplete-orders', '/returns', '/users', '/profile'];

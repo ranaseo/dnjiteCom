@@ -44,9 +44,17 @@ final class OrderStatus
 
     public const FINAL = ['delivered', 'partial', 'returned', 'cancelled'];
 
+    /** অবস্থা বদলের বোতামের লেখা (ইংরেজিতে লেবেল আর কাজ আলাদা শব্দ) */
+    public static function action(string $status): string
+    {
+        $en = ['confirmed' => 'Confirm', 'hold' => 'Put on hold', 'cancelled' => 'Cancel order', 'delivered' => 'Mark delivered', 'partial' => 'Mark partial', 'returned' => 'Mark returned'];
+        return Lang::active() ? ($en[$status] ?? self::label($status)) : self::label($status);
+    }
+
     public static function label(string $s): string
     {
-        return self::LABELS[$s] ?? $s;
+        $l = self::LABELS[$s] ?? $s;
+        return Lang::active() ? Lang::tr($l) : $l;
     }
 
     public static function color(string $s): string

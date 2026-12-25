@@ -42,7 +42,7 @@
     <thead><tr><th>অনুমতি</th><?php foreach (array_keys($matrix) as $role): ?><th class="text-center"><?= e(Permissions::ROLES[$role]) ?></th><?php endforeach; ?></tr></thead>
     <tbody>
     <?php foreach (Permissions::PERMISSIONS as $perm => $label): ?>
-      <tr><td><?= e($label) ?></td><?php foreach ($matrix as $role => $perms): ?><td class="text-center"><input type="checkbox" name="perm[<?= e($role) ?>][]" value="<?= e($perm) ?>" <?= in_array($perm, $perms, true) ? 'checked' : '' ?> aria-label="<?= e(Permissions::ROLES[$role] . ': ' . $label) ?>"></td><?php endforeach; ?></tr>
+      <tr><td><?= e($label) ?></td><?php foreach ($matrix as $role => $perms): ?><td class="text-center"><input type="checkbox" name="perm[<?= e($role) ?>][]" value="<?= e($perm) ?>" <?= in_array($perm, $perms, true) ? 'checked' : '' ?> aria-label="<?= e(Permissions::ROLES[$role]) ?>: <?= e($label) ?>"></td><?php endforeach; ?></tr>
     <?php endforeach; ?>
     </tbody>
   </table>

@@ -19,7 +19,7 @@ $editable = in_array($o['status'], ['new', 'confirmed', 'hold'], true);
     <?php if (can('orders.confirm')): foreach ($next as $to): ?>
       <form method="post" action="<?= e(url('orders/' . $o['id'] . '/status')) ?>">
         <?= csrf_field() ?><input type="hidden" name="status" value="<?= e($to) ?>">
-        <button class="btn <?= $to === 'confirmed' ? 'btn-primary' : ($to === 'cancelled' || $to === 'returned' ? 'btn-danger' : '') ?>" <?= in_array($to, ['cancelled', 'returned', 'delivered', 'partial'], true) ? 'data-confirm="অর্ডারটি &quot;' . e(OrderStatus::label($to)) . '&quot; করবেন?"' : '' ?>><?= e($to === 'new' ? 'আবার নতুনে' : OrderStatus::label($to)) ?></button>
+        <button class="btn <?= $to === 'confirmed' ? 'btn-primary' : ($to === 'cancelled' || $to === 'returned' ? 'btn-danger' : '') ?>" <?= in_array($to, ['cancelled', 'returned', 'delivered', 'partial'], true) ? 'data-confirm="অর্ডারটি &quot;' . e(OrderStatus::label($to)) . '&quot; করবেন?"' : '' ?>><?= e($to === 'new' ? 'আবার নতুনে' : OrderStatus::action($to)) ?></button>
       </form>
     <?php endforeach; endif; ?>
   </div>

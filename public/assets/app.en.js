@@ -1,0 +1,296 @@
+/* DNJ IT eCom — প্যানেলের ছোট জাভাস্ক্রিপ্ট (কোনো লাইব্রেরি ছাড়া) */
+(function () {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const bn = (v) => String(v);
+  const money = (n) => '৳' + bn(Math.round(n).toLocaleString('en-US'));
+  const csrf = () => $('meta[name="csrf-token"]')?.content || '';
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // মোবাইলে সাইডবার
+  const sidebar = $('#sidebar'), backdrop = $('#backdrop');
+  const toggle = (open) => { sidebar?.classList.toggle('-translate-x-full', !open); backdrop?.classList.toggle('hidden', !open); };
+  $('#menuBtn')?.addEventListener('click', () => toggle(sidebar.classList.contains('-translate-x-full')));
+  backdrop?.addEventListener('click', () => toggle(false));
+
+  // কপি বোতাম: data-copy="#ইনপুটের-id"
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-copy]');
+    if (!btn) return;
+    e.preventDefault();
+    // "#id" হলে সেই ঘরের লেখা, নইলে data-copy-র মানটাই
+    const isSel = btn.dataset.copy.startsWith('#');
+    const src = isSel ? $(btn.dataset.copy) : null;
+    if (isSel && !src) return;
+    const text = isSel ? (src.value ?? src.textContent) : btn.dataset.copy;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      src?.select?.();
+      document.execCommand('copy');
+    }
+    const old = btn.textContent;
+    btn.textContent = 'Copied ✓';
+    setTimeout(() => { btn.textContent = old; }, 2000);
+  });
+
+  // নিশ্চিত করার প্রশ্ন
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-confirm]');
+    if (el && !window.confirm(el.dataset.confirm)) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+
+  // টেবিলে চেকবক্স বাছাই
+  const checkAll = $('#checkAll');
+  const rows = () => $$('.rowCheck:not(:disabled)');
+  const refreshSelection = () => {
+    const sel = rows().filter((c) => c.checked);
+    if ($('#selCount')) $('#selCount').textContent = bn(sel.length);
+    if ($('#selCod')) $('#selCod').textContent = money(sel.reduce((s, c) => s + parseFloat(c.dataset.cod || 0), 0));
+    $$('[data-needs-selection]').forEach((b) => { b.disabled = sel.length === 0; });
+    if (checkAll) checkAll.checked = sel.length > 0 && sel.length === rows().length;
+  };
+  checkAll?.addEventListener('change', () => { rows().forEach((c) => { c.checked = checkAll.checked; }); refreshSelection(); });
+  document.addEventListener('change', (e) => { if (e.target.classList?.contains('rowCheck')) refreshSelection(); });
+  refreshSelection();
+
+  $('#printSel')?.addEventListener('click', () => {
+    const ids = rows().filter((c) => c.checked).map((c) => c.value);
+    if (ids.length) window.open(window.LABEL_URL + '?orders=' + ids.join(','), '_blank');
+  });
+
+  // ---------- অর্ডার ফর্ম ----------
+  const form = $('#orderForm');
+  if (form && window.ORDER_FORM) {
+    const cfg = window.ORDER_FORM;
+    const itemsBox = $('#items');
+    const options = $$('#productList option').map((o) => ({ name: o.value, id: o.dataset.id, price: o.dataset.price, sku: o.dataset.sku }));
+
+    const renumber = () => $$('.item', itemsBox).forEach((row, i) => {
+      $$('input', row).forEach((inp) => { inp.name = inp.name.replace(/items\[\d+\]/, `items[${i}]`); });
+    });
+    const recalc = () => {
+      let sub = 0;
+      $$('.item', itemsBox).forEach((row) => {
+        const q = parseFloat($('.qty', row).value) || 0, p = parseFloat($('.price', row).value) || 0;
+        $('.line', row).textContent = money(q * p);
+        sub += q * p;
+      });
+      const d = parseFloat($('#delivery_charge').value) || 0, disc = parseFloat($('#discount').value) || 0, adv = parseFloat($('#advance_paid').value) || 0;
+      const total = Math.max(0, sub + d - disc);
+      $('#tSub').textContent = money(sub);
+      $('#tTotal').textContent = money(total);
+      $('#tCod').textContent = money(Math.max(0, total - adv));
+    };
+    const matchProduct = (row) => {
+      const name = $('.pname', row).value.trim().toLowerCase();
+      const p = options.find((o) => o.name.toLowerCase() === name || (o.sku && o.sku.toLowerCase() === name));
+      if (p) {
+        $('.pid', row).value = p.id;
+        $('.pname', row).value = p.name;
+        if (!$('.price', row).value) $('.price', row).value = p.price;
+      } else {
+        $('.pid', row).value = '';
+      }
+      recalc();
+    };
+    itemsBox.addEventListener('input', (e) => {
+      if (e.target.classList.contains('pname')) matchProduct(e.target.closest('.item'));
+      else recalc();
+    });
+    itemsBox.addEventListener('click', (e) => {
+      if (!e.target.classList.contains('rm')) return;
+      if ($$('.item', itemsBox).length > 1) { e.target.closest('.item').remove(); renumber(); recalc(); }
+    });
+    $('#addItem').addEventListener('click', () => {
+      const first = $('.item', itemsBox);
+      const clone = first.cloneNode(true);
+      $$('input', clone).forEach((i) => { i.value = i.classList.contains('qty') ? '1' : ''; });
+      itemsBox.appendChild(clone);
+      renumber(); recalc();
+      $('.pname', clone).focus();
+    });
+    $$('.calc').forEach((i) => i.addEventListener('input', recalc));
+    recalc();
+
+    // ফ্রড চেক — ফোন নম্বর লিখলেই
+    const fraudBox = $('#fraudBox');
+    let lastPhone = '';
+    const levelClass = { safe: 'bg-green-100 text-green-800', caution: 'bg-amber-100 text-amber-800', risky: 'bg-rose-100 text-rose-800', new: 'bg-sky-100 text-sky-800' };
+    const checkFraud = async () => {
+      const phone = $('#recipient_phone').value.replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/\D/g, '').replace(/^88/, '');
+      if (!cfg.fraudUrl || phone.length !== 11 || phone === lastPhone) return;
+      lastPhone = phone;
+      fraudBox.innerHTML = '<span class="text-slate-500">Checking for fraud…</span>';
+      try {
+        const r = await fetch(cfg.fraudUrl + '?phone=' + encodeURIComponent(phone), { headers: { Accept: 'application/json' } });
+        const d = await r.json();
+        if (!d.ok) { fraudBox.innerHTML = `<span class="text-rose-600">${esc(d.error)}</span>`; return; }
+        const rate = d.rate === null ? 'No history' : bn(d.rate) + '% successful';
+        const blocked = d.blocked_by ? ' · <b class="text-rose-700">' + bn(d.blocked_by) + ' shop(s) blocked</b>' : '';
+        fraudBox.innerHTML = `<span class="badge ${levelClass[d.level]}">${esc(d.level_label)}</span> <span class="num">${rate}</span> · Delivered ${bn(d.delivered)}, returned ${bn(d.returned)}${blocked} <a target="_blank" href="${cfg.fraudPage}?phone=${phone}">Details</a><div class="text-slate-500 mt-0.5">${esc(d.advice)}</div>`;
+      } catch (err) {
+        fraudBox.innerHTML = '<span class="text-slate-500">Fraud check failed</span>';
+      }
+    };
+    $('#recipient_phone').addEventListener('blur', checkFraud);
+    $('#recipient_phone').addEventListener('input', () => { if ($('#recipient_phone').value.replace(/\D/g, '').length >= 11) checkFraud(); });
+    if ($('#recipient_phone').value) checkFraud();
+
+    // মেসেজ পেস্ট করে পূরণ
+    const showDupes = (list) => {
+      const box = $('#dupeBox');
+      const others = (list || []).filter((d) => d.id !== cfg.currentId);
+      if (!others.length) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      box.innerHTML = '⚠ This number has other open orders: ' + others.map((d) => `<a target="_blank" href="${cfg.orderUrl}/${d.id}" class="font-medium">${esc(d.invoice)}</a>`).join(', ');
+    };
+    $('#parseBtn')?.addEventListener('click', async () => {
+      const text = $('#pasteBox').value.trim();
+      if (!text) return;
+      $('#parseMsg').textContent = 'Reading…';
+      const body = new URLSearchParams({ text, _token: csrf() });
+      const r = await fetch(cfg.parseUrl, { method: 'POST', body, headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+      const d = await r.json();
+      if (!d.ok) { $('#parseMsg').textContent = d.error || 'Could not read it'; return; }
+      const p = d.parsed;
+      if (p.phone) $('#recipient_phone').value = p.phone;
+      if (p.name) $('#recipient_name').value = p.name; else if (d.customer?.name) $('#recipient_name').value = d.customer.name;
+      if (p.address) $('#recipient_address').value = p.address; else if (d.customer?.address) $('#recipient_address').value = d.customer.address;
+      if (p.note) $('#note').value = p.note;
+      const firstRow = $('.item', itemsBox);
+      if (p.product && !$('.pname', firstRow).value) { $('.pname', firstRow).value = p.product; matchProduct(firstRow); }
+      if (p.qty) $('.qty', firstRow).value = p.qty;
+      if (p.amount && !$('.price', firstRow).value) {
+        const qty = parseFloat($('.qty', firstRow).value) || 1;
+        const delivery = parseFloat($('#delivery_charge').value) || 0;
+        // মেসেজের "মোট" সাধারণত ডেলিভারি সহ — একক দাম আন্দাজ করি
+        $('.price', firstRow).value = Math.max(0, Math.round((p.amount - delivery) / qty));
+      }
+      recalc();
+      const found = ['phone', 'name', 'address'].filter((k) => p[k]).length;
+      $('#parseMsg').textContent = found === 3 ? '✓ Name, phone and address filled in. Please check them' : 'Some details were not found; enter them by hand';
+      if (d.customer?.is_blocked == 1) $('#parseMsg').innerHTML += ' · <b class="text-rose-700">This customer is blocked</b>';
+      lastPhone = ''; checkFraud(); showDupes(d.duplicates);
+    });
+  }
+
+  // Pathao শহর → জোন → এরিয়া
+  const loc = $('#pathaoLoc');
+  if (loc) {
+    const [city, zone, area] = $$('select', loc);
+    const load = async (sel, type, parent, selected) => {
+      sel.innerHTML = '<option value="">Loading…</option>';
+      try {
+        const r = await fetch(`${loc.dataset.url}?type=${type}&parent=${parent || 0}`, { headers: { Accept: 'application/json' } });
+        const d = await r.json();
+        sel.innerHTML = '<option value="">—</option>' + (d.items || []).map((i) => `<option value="${i.id}" ${String(i.id) === String(selected) ? 'selected' : ''}>${esc(i.name)}</option>`).join('');
+      } catch (e) { sel.innerHTML = '<option value="">Could not load</option>'; }
+    };
+    city.addEventListener('focus', () => { if (city.options.length <= 1) load(city, 'cities', 0, loc.dataset.city); }, { once: true });
+    city.addEventListener('change', () => { area.innerHTML = '<option value="">—</option>'; if (city.value) load(zone, 'zones', city.value); });
+    zone.addEventListener('change', () => { if (zone.value) load(area, 'areas', zone.value); });
+    if (loc.dataset.city) {
+      load(city, 'cities', 0, loc.dataset.city).then(() => loc.dataset.zone && load(zone, 'zones', loc.dataset.city, loc.dataset.zone))
+        .then(() => loc.dataset.area && load(area, 'areas', loc.dataset.zone, loc.dataset.area));
+    }
+  }
+
+  // ছবি আপলোড (স্টোর): data-upload="ফোল্ডার" ফাইল বাছাই করলে URL ঘরে বসে
+  async function uploadImage(file, folder) {
+    const fd = new FormData();
+    fd.append('file', file); fd.append('folder', folder); fd.append('_token', csrf());
+    const r = await fetch((document.body.dataset.base || '') + '/store/upload', { method: 'POST', body: fd, headers: { Accept: 'application/json', 'X-CSRF-Token': csrf() } });
+    const j = await r.json().catch(() => ({ ok: false, error: 'Upload failed (' + r.status + ')' }));
+    if (!j.ok) throw new Error(j.error || 'Upload failed');
+    return j.url;
+  }
+  document.addEventListener('change', async (e) => {
+    const inp = e.target.closest('input[type=file][data-upload]');
+    if (!inp || !inp.files.length) return;
+    const wrap = inp.closest('[data-image-field],[data-images-field]');
+    const label = inp.closest('label'), old = label?.firstChild?.textContent;
+    if (label?.firstChild) label.firstChild.textContent = 'Uploading…';
+    try {
+      for (const f of Array.from(inp.files)) {
+        const url = await uploadImage(f, inp.dataset.upload);
+        if (wrap?.matches('[data-images-field]')) {
+          const ta = wrap.querySelector('textarea');
+          ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + url;
+          ta.dispatchEvent(new Event('input', { bubbles: true }));
+        } else if (wrap) {
+          wrap.querySelector('[data-image-input]').value = url;
+          const pv = wrap.querySelector('[data-image-preview]');
+          if (pv) { pv.src = url; pv.classList.remove('invisible'); }
+        }
+      }
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      if (label?.firstChild) label.firstChild.textContent = old;
+      inp.value = '';
+    }
+  });
+  // একাধিক ছবির ঘরের প্রিভিউ
+  const renderThumbs = (wrap) => {
+    const box = wrap.querySelector('[data-thumbs]');
+    if (!box) return;
+    const urls = wrap.querySelector('textarea').value.split(/\s+/).filter((u) => /^https?:\/\/|^\//.test(u));
+    box.innerHTML = urls.map((u) => '<img src="' + esc(u) + '" alt="" class="w-16 h-16 rounded-lg object-cover border border-slate-200 bg-slate-100">').join('');
+  };
+  $$('[data-images-field]').forEach((w) => { renderThumbs(w); w.addEventListener('input', () => renderThumbs(w)); });
+  document.addEventListener('input', (e) => {
+    const inp = e.target.closest('[data-image-input]');
+    if (!inp) return;
+    const pv = inp.closest('[data-image-field]')?.querySelector('[data-image-preview]');
+    if (pv) { pv.src = inp.value || 'data:,'; pv.classList.toggle('invisible', !inp.value); }
+  });
+
+  // পেজে পেজে চলা কাজ (WooCommerce ইমপোর্ট, শিটে আগের অর্ডার) — শেষ না হওয়া পর্যন্ত পরের পেজ চায়
+  const postJson = async (url, data) => {
+    const body = new URLSearchParams({ ...data, _token: csrf() });
+    const r = await fetch(url, { method: 'POST', body, headers: { Accept: 'application/json', 'X-CSRF-Token': csrf() } });
+    const j = await r.json().catch(() => ({ ok: false, message: 'No answer from the server (' + r.status + ')' }));
+    if (!r.ok || !j.ok) throw new Error(j.message || j.error || 'Failed');
+    return j;
+  };
+  $$('[data-woo-import]').forEach((box) => {
+    const status = box.querySelector('[data-woo-status]');
+    box.querySelectorAll('[data-woo-run]').forEach((btn) => btn.addEventListener('click', async () => {
+      const what = btn.dataset.wooRun, since = box.querySelector('[data-woo-since]')?.value || '0';
+      const label = what === 'products' ? 'Products' : 'Orders';
+      box.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      let page = 1, created = 0, updated = 0, skipped = 0;
+      try {
+        while (page) {
+          status.textContent = label + ' importing… page ' + bn(page) + ' (new ' + bn(created) + ', already there ' + bn(updated) + ')';
+          const j = await postJson(box.dataset.wooImport, { what, page, since });
+          created += j.created; updated += j.updated; skipped += j.skipped;
+          page = j.next;
+        }
+        status.textContent = '✓ ' + label + ' imported: new ' + bn(created) + ', already there/updated ' + bn(updated) + (skipped ? ', skipped ' + bn(skipped) : '');
+      } catch (err) {
+        status.textContent = '✗ ' + err.message + ' (what has arrived is kept; run it again to get the rest)';
+      } finally {
+        box.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+      }
+    }));
+  });
+  $$('[data-gs-backfill]').forEach((btn) => btn.addEventListener('click', async () => {
+    const status = $('[data-gs-status]');
+    if (!window.confirm('Send all earlier orders to the sheet? (Rows with the same invoice are updated, not duplicated)')) return;
+    btn.disabled = true;
+    let after = 0, sent = 0;
+    try {
+      while (after !== null) {
+        status.textContent = 'Sending… ' + bn(sent) + '';
+        const j = await postJson(btn.dataset.gsBackfill, { after });
+        sent += j.sent; after = j.next;
+      }
+      status.textContent = '✓ ' + bn(sent) + ' orders sent to the sheet';
+    } catch (err) {
+      status.textContent = '✗ ' + err.message;
+    } finally { btn.disabled = false; }
+  }));
+})();

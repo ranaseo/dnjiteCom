@@ -1,0 +1,86 @@
+<?php
+use App\Services\OrderService;
+use App\Services\OrderStatus;
+
+$tabs = ['' => 'All'] + OrderStatus::LABELS;
+$all = array_sum($counts);
+?>
+<div class="flex flex-wrap items-center justify-between gap-3">
+  <h1 class="text-xl font-semibold text-slate-900">Orders <span class="text-slate-400 font-normal text-base">(<?= bn($total) ?>)</span></h1>
+  <div class="flex gap-2">
+    <?php if (can('orders.edit')): ?><a href="<?= e(url('orders/create')) ?>" class="btn btn-primary">+ New order</a><?php endif; ?>
+  </div>
+</div>
+
+<div class="flex gap-1 overflow-x-auto pb-1 bg-slate-100 rounded-xl p-1">
+  <?php foreach ($tabs as $k => $label): $n = $k === '' ? $all : ($counts[$k] ?? 0); ?>
+    <a href="<?= e(url('orders', array_filter(['status' => $k, 'q' => $filters['q']]))) ?>" class="tab <?= $filters['status'] === $k ? 'tab-on' : '' ?>"><?= te($label) ?> <span class="text-xs text-slate-400"><?= bn($n) ?></span></a>
+  <?php endforeach; ?>
+</div>
+
+<form class="card card-b grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
+  <input type="hidden" name="status" value="<?= e($filters['status']) ?>">
+  <div class="col-span-2"><label class="label">Search</label><input name="q" class="input" value="<?= e($filters['q']) ?>" placeholder="Invoice, name, phone, consignment"></div>
+  <div><label class="label">Source</label>
+    <select name="source" class="input"><option value="">All</option>
+      <?php foreach (OrderService::SOURCES as $k => $v): ?><option value="<?= e($k) ?>" <?= $filters['source'] === $k ? 'selected' : '' ?>><?= te($v) ?></option><?php endforeach; ?>
+    </select></div>
+  <div><label class="label">From date</label><input type="date" name="from" class="input" value="<?= e($filters['from']) ?>"></div>
+  <div><label class="label">To</label><input type="date" name="to" class="input" value="<?= e($filters['to']) ?>"></div>
+  <div class="flex gap-2"><button class="btn btn-primary flex-1">Filter</button><a href="<?= e(url('orders')) ?>" class="btn">Reset</a></div>
+</form>
+
+<form method="post" action="<?= e(url('orders/bulk-status')) ?>" id="bulkForm" class="card">
+  <?= csrf_field() ?>
+  <div class="card-h flex-wrap">
+    <div class="text-sm text-slate-600"><span id="selCount">0</span> selected</div>
+    <div class="flex flex-wrap gap-2">
+      <?php if (can('orders.confirm')): ?>
+        <button name="status" value="confirmed" class="btn btn-sm" data-needs-selection>✓ Confirm</button>
+        <button name="status" value="hold" class="btn btn-sm" data-needs-selection>Hold</button>
+        <button name="status" value="cancelled" class="btn btn-sm btn-danger" data-needs-selection data-confirm="Cancel the selected orders?">Cancel</button>
+      <?php endif; ?>
+      <?php if (can('labels.print')): ?>
+        <button type="button" class="btn btn-sm" data-needs-selection id="printSel">🖨 Labels/invoices</button>
+      <?php endif; ?>
+    </div>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="tbl">
+      <thead><tr>
+        <th class="w-8"><input type="checkbox" id="checkAll" aria-label="Select all"></th>
+        <th>Invoice</th><th>Customer</th><th>Address</th><th class="text-right">Total</th><th class="text-right">COD</th><th>Status</th><th>Courier</th><th>Time</th>
+      </tr></thead>
+      <tbody>
+      <?php foreach ($orders as $o): ?>
+        <tr>
+          <td><input type="checkbox" name="ids[]" value="<?= (int) $o['id'] ?>" class="rowCheck" aria-label="Select <?= te($o['invoice']) ?>"></td>
+          <td class="whitespace-nowrap"><a href="<?= e(url('orders/' . $o['id'])) ?>" class="font-medium"><?= te($o['invoice']) ?></a>
+            <div class="text-xs text-slate-500"><?= te(OrderService::SOURCES[$o['source']] ?? $o['source']) ?></div>
+            <?php if ($o['adv_status'] === 'pending'): ?><span class="badge bg-pink-100 text-pink-800" title="TrxID <?= te((string) $o['adv_trx']) ?>">Advance to verify</span><?php elseif ($o['adv_status'] === 'verified'): ?><span class="badge bg-green-100 text-green-800">Advance ✓</span><?php endif; ?>
+            <?php if ($o['warning']): ?><span class="badge bg-amber-100 text-amber-800" title="<?= te($o['warning']) ?>">⚠ Repeat order</span><?php endif; ?></td>
+          <td><?= te($o['recipient_name']) ?> <?php if ((int) $o['is_blocked'] === 1): ?><span class="badge bg-rose-600 text-white">Blocked</span><?php endif; ?>
+            <div class="text-xs text-slate-500 num"><a href="<?= e(url('fraud', ['phone' => $o['recipient_phone']])) ?>" class="text-slate-500" title="Fraud check"><?= te($o['recipient_phone']) ?></a></div></td>
+          <td class="text-slate-600 max-w-64"><div class="line-clamp-2"><?= te($o['recipient_address']) ?></div></td>
+          <td class="text-right num"><?= money($o['total']) ?></td>
+          <td class="text-right num font-medium"><?= money($o['cod_amount']) ?></td>
+          <td><?= status_badge($o['status']) ?></td>
+          <td class="text-xs whitespace-nowrap"><?= $o['courier'] ? te(ucfirst($o['courier'])) . '<div class="text-slate-500 num">' . te($o['consignment_id']) . '</div>' : '<span class="text-slate-400">—</span>' ?></td>
+          <td class="text-xs text-slate-500 whitespace-nowrap"><?= bn_date($o['created_at'], true) ?></td>
+        </tr>
+      <?php endforeach; ?>
+      <?php if (!$orders): ?><tr><td colspan="9" class="text-center text-slate-500 py-10">No orders found</td></tr><?php endif; ?>
+      </tbody>
+    </table>
+  </div>
+  <?php if ($pages > 1): ?>
+    <div class="flex items-center justify-between px-4 py-3 text-sm">
+      <span class="text-slate-500">Page <?= bn($page) ?> / <?= bn($pages) ?></span>
+      <div class="flex gap-2">
+        <?php if ($page > 1): ?><a class="btn btn-sm" href="<?= e(url('orders', array_filter($filters) + ['page' => $page - 1])) ?>">← Previous</a><?php endif; ?>
+        <?php if ($page < $pages): ?><a class="btn btn-sm" href="<?= e(url('orders', array_filter($filters) + ['page' => $page + 1])) ?>">Next →</a><?php endif; ?>
+      </div>
+    </div>
+  <?php endif; ?>
+</form>
+<script>window.LABEL_URL = <?= json_encode(url('labels')) ?>;</script>

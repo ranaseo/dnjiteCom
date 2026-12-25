@@ -23,6 +23,9 @@
   </section>
   <main class="flex items-center justify-center p-6">
     <div class="w-full max-w-md">
+      <div class="flex justify-end mb-3"><form action="<?= e(url('lang')) ?>" method="post" class="inline-flex rounded-lg border border-emerald-700 bg-emerald-950/40 p-0.5 text-xs shrink-0" aria-label="ভাষা"><?= csrf_field() ?>
+        <?php foreach (['bn' => 'বাংলা', 'en' => 'English'] as $lc => $ln): $lon = App\Services\Lang::current() === $lc; ?><button name="lang" value="<?= $lc ?>" <?= $lon ? 'aria-current="true"' : '' ?> class="px-2 py-1 rounded-md cursor-pointer <?= $lon ? 'bg-white text-emerald-900 font-semibold' : 'text-emerald-100 hover:text-white' ?>"><?= $ln ?></button><?php endforeach; ?>
+      </form></div>
       <?php foreach (flashes() as $f): ?>
         <div class="mb-4 rounded-lg px-4 py-3 text-sm border <?= $f['type'] === 'error' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800' ?>"><?= e($f['message']) ?></div>
       <?php endforeach; ?>

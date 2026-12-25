@@ -46,6 +46,7 @@ $r->group(['csrf'], function ($r) {
     $r->get('/register', [AuthController::class, 'showRegister'], ['guest']);
     $r->post('/register', [AuthController::class, 'register'], ['guest']);
     $r->post('/logout', [AuthController::class, 'logout']);
+    $r->post('/lang', [App\Controllers\LangController::class, 'set']);
 });
 
 $r->group(['auth', 'csrf'], function ($r) {

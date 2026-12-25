@@ -6,7 +6,7 @@
   </div>
 </div>
 <?php if ($reviewer): ?>
-<div class="card card-b bg-sky-50 border-sky-200 text-sm">Test account for app review. Send the test message to the Page (Name: Test User, 01712345678, address), then refresh this page. Only test drafts are shown here. <b>পুরো কথোপকথন</b> = Full conversation, <b>অর্ডার বানান</b> = Create order.</div>
+<div class="card card-b bg-sky-50 border-sky-200 text-sm">Test account for app review. Send the test message to the Page (Name: Test User, 01712345678, address), then refresh this page. Only test drafts are shown here.</div>
 <?php elseif (!$connected): ?>
 <div class="card card-b bg-amber-50 border-amber-200 text-sm">ফেসবুক পেজ এখনো যুক্ত হয়নি। <a class="text-emerald-700 font-medium" href="<?= e(url('settings', ['tab' => 'messenger'])) ?>">সেটিংস → Messenger</a> থেকে পেজ যুক্ত করুন — তারপর কাস্টমার মেসেঞ্জারে মোবাইল নম্বর আর ঠিকানা দিলে এখানে নিজে থেকে খসড়া অর্ডার আসবে।</div>
 <?php endif; ?>

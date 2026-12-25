@@ -128,7 +128,8 @@
         const d = await r.json();
         if (!d.ok) { fraudBox.innerHTML = `<span class="text-rose-600">${esc(d.error)}</span>`; return; }
         const rate = d.rate === null ? 'ইতিহাস নেই' : bn(d.rate) + '% সফল';
-        fraudBox.innerHTML = `<span class="badge ${levelClass[d.level]}">${esc(d.level_label)}</span> <span class="num">${rate}</span> · ডেলিভারড ${bn(d.delivered)}, রিটার্ন ${bn(d.returned)}${d.blocked_by ? ` · <b class="text-rose-700">${bn(d.blocked_by)}টা দোকানে ব্লকড</b>` : ''} <a target="_blank" href="${cfg.fraudPage}?phone=${phone}">বিস্তারিত</a><div class="text-slate-500 mt-0.5">${esc(d.advice)}</div>`;
+        const blocked = d.blocked_by ? ' · <b class="text-rose-700">' + bn(d.blocked_by) + 'টা দোকানে ব্লকড</b>' : '';
+        fraudBox.innerHTML = `<span class="badge ${levelClass[d.level]}">${esc(d.level_label)}</span> <span class="num">${rate}</span> · ডেলিভারড ${bn(d.delivered)}, রিটার্ন ${bn(d.returned)}${blocked} <a target="_blank" href="${cfg.fraudPage}?phone=${phone}">বিস্তারিত</a><div class="text-slate-500 mt-0.5">${esc(d.advice)}</div>`;
       } catch (err) {
         fraudBox.innerHTML = '<span class="text-slate-500">ফ্রড চেক করা যায়নি</span>';
       }

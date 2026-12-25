@@ -41,7 +41,7 @@ if ($reviewer) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
-<title><?= e(($title ?? 'প্যানেল') . ' · ' . ($biz['name'] ?? 'DNJ IT eCom')) ?></title>
+<title><?= e($title ?? 'প্যানেল') ?> · <?= e($biz['name'] ?? 'DNJ IT eCom') ?></title>
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23047857'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'>D</text></svg>">
 </head>
@@ -74,10 +74,10 @@ if ($reviewer) {
   <div class="flex-1 min-w-0 flex flex-col">
     <header class="no-print h-16 bg-white border-b border-slate-200 flex items-center gap-3 px-4 lg:px-6 sticky top-0 z-20">
       <button id="menuBtn" class="lg:hidden btn btn-sm" aria-label="মেনু">☰</button>
-      <form action="<?= e(url('business/select')) ?>" method="post" class="flex items-center gap-2 min-w-0">
+      <form action="<?= e(url('business/select')) ?>" method="post" class="flex items-center gap-2 min-w-0 shrink">
         <?= csrf_field() ?>
         <?php if (count($myBusinesses) > 1): ?>
-          <select name="business_id" class="input !w-auto !py-1.5 font-semibold" onchange="this.form.submit()" aria-label="দোকান বদলান">
+          <select name="business_id" class="input !w-auto max-w-full !py-1.5 font-semibold" onchange="this.form.submit()" aria-label="দোকান বদলান">
             <?php foreach ($myBusinesses as $mb): ?>
               <option value="<?= (int) $mb['id'] ?>" <?= (int) $mb['id'] === (int) $biz['id'] ? 'selected' : '' ?>><?= e($mb['name']) ?></option>
             <?php endforeach; ?>
@@ -90,6 +90,9 @@ if ($reviewer) {
         <input name="q" class="input !py-1.5" placeholder="ইনভয়েস, নাম, ফোন বা কনসাইনমেন্ট খুঁজুন…" value="<?= e($_GET['q'] ?? '') ?>">
       </form><?php endif; ?>
       <div class="ml-auto <?= $reviewer ? '' : 'md:ml-0' ?> flex items-center gap-2">
+        <form action="<?= e(url('lang')) ?>" method="post" class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs shrink-0" aria-label="ভাষা"><?= csrf_field() ?>
+        <?php foreach (['bn' => 'বাংলা', 'en' => 'English'] as $lc => $ln): $lon = App\Services\Lang::current() === $lc; ?><button name="lang" value="<?= $lc ?>" <?= $lon ? 'aria-current="true"' : '' ?> class="px-2 py-1 rounded-md cursor-pointer <?= $lon ? 'bg-white text-emerald-800 shadow-sm font-semibold' : 'text-slate-500 hover:text-slate-800' ?>"><span class="sm:hidden"><?= $lc === 'bn' ? 'বাং' : 'EN' ?></span><span class="hidden sm:inline"><?= $ln ?></span></button><?php endforeach; ?>
+      </form>
         <a href="<?= e(url($reviewer ? 'messenger' : 'profile')) ?>" class="text-sm text-slate-600 hidden sm:block"><?= e($user['name']) ?> <span class="text-slate-400">· <?= e(App\Services\Permissions::ROLES[$biz['role']] ?? $biz['role']) ?></span></a>
         <form action="<?= e(url('logout')) ?>" method="post"><?= csrf_field() ?><button class="btn btn-sm">লগআউট</button></form>
       </div>
@@ -103,6 +106,6 @@ if ($reviewer) {
     </main>
   </div>
 </div>
-<script src="<?= e(asset('app.js')) ?>"></script>
+<script src="<?= e(asset(App\Services\Lang::isEnglish() ? 'app.en.js' : 'app.js')) ?>"></script>
 </body>
 </html>
