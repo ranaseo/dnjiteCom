@@ -33,6 +33,10 @@ $r->post('/webhook/pathao/{token}', [WebhookController::class, 'pathao']);
 $r->post('/webhook/woocommerce/{token}', [WebhookController::class, 'woocommerce']);
 $r->get('/webhook/messenger/{token}', [App\Controllers\MessengerController::class, 'verify']);
 $r->post('/webhook/messenger/{token}', [App\Controllers\MessengerController::class, 'receive']);
+// প্রকাশ্য আইনি পাতা (Meta অ্যাপের জন্য দরকার)
+$r->get('/privacy', [App\Controllers\LegalController::class, 'privacy']);
+$r->get('/terms', [App\Controllers\LegalController::class, 'terms']);
+$r->get('/data-deletion', [App\Controllers\LegalController::class, 'dataDeletion']);
 // ওয়েবসাইটের ব্রাউজার থেকে অসম্পূর্ণ চেকআউট (প্রকাশ্য কী দিয়ে, শুধু তালিকায় লেখে)
 $r->post('/collect/{key}', [CollectController::class, 'checkout']);
 

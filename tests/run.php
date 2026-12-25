@@ -1011,6 +1011,10 @@ HttpClient::fake(function ($m, $url) {
 });
 $t = App\Services\Messenger::test($A['bid']);
 check('পেজের নাম পড়ার অনুমতি না থাকলেও Page ID দিয়ে যুক্ত হয়', $t['ok'] && str_contains($t['message'], '1122334455'));
+foreach (['privacy' => 'Privacy Policy', 'terms' => 'Terms of Service', 'data-deletion' => 'Data Deletion'] as $pth => $needle) {
+    $lr = http('GET', '/' . $pth);
+    check("প্রকাশ্য পাতা /$pth লগইন ছাড়া খোলে", $lr->status === 200 && str_contains($lr->body, $needle));
+}
 check('Messenger সেটিংস পেজ', str_contains(http('GET', '/settings?tab=messenger')->body, $vtok));
 HttpClient::fake(null);
 Settings::set($A['bid'], 'messenger_on', '0');
