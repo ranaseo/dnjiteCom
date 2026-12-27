@@ -602,6 +602,7 @@ return [
         'নতুন স্টোরের Secret (একবারই দেখানো হচ্ছে, কপি করে রাখুন):' => 'Secret for the new store (shown only once, copy it now):',
         'এই সংযোগ মুছবেন? ওয়েবসাইটের নতুন অর্ডার আর আসবে না।' => 'Delete this connection? New website orders will stop coming in.',
         'শেষ অর্ডার এসেছে:' => 'Last order received:',
+        'অর্ডারের অবস্থা আর ট্র্যাকিং কোড ফেরত যাচ্ছে:' => 'Order status and tracking code go back to:',
         'আগের পণ্য ও অর্ডার এক ক্লিকে আনুন' => 'Import existing products and orders in one click',
         'Consumer key আর Consumer secret নিচে বসিয়ে সেভ করুন (আমরা শুধু পড়ি, ওয়েবসাইটে কিছু বদলাই না)' => 'Enter the Consumer key and Consumer secret below and save (we only read; nothing on your website is changed)',
         'ck_•••••• (সেভ করা আছে)' => 'ck_•••••• (saved)',

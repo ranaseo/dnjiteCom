@@ -9,6 +9,7 @@ use App\Core\Response;
 use App\Services\Couriers\StatusMap;
 use App\Services\Settings;
 use App\Services\ShipmentService;
+use App\Services\SiteStatus;
 use App\Services\WooImporter;
 
 /**
@@ -108,6 +109,10 @@ final class WebhookController
             return Response::json(['ok' => false, 'error' => 'bad signature'], 401);
         }
         $topic = (string) ($req->header('x-wc-webhook-topic') ?? 'order.created');
+        // নিজেদের বানানো সাইট: অর্ডারের অবস্থা কোথায় ফেরত যাবে জানায় (সই উপরে যাচাই হয়েছে)
+        if ($topic === 'shop.connect') {
+            return Response::json(['ok' => true, 'status_sync' => SiteStatus::connect($int, (string) ($req->json()['status_url'] ?? ''))]);
+        }
         if (!str_starts_with($topic, 'order.')) {
             return Response::json(['ok' => true, 'ignored' => $topic]);
         }

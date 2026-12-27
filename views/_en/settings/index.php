@@ -19,7 +19,7 @@ $outboxTable = function (array $rows, string $tab): string {
     $label = ['sent' => 'Sent', 'pending' => 'Waiting', 'sending' => 'Sending', 'failed' => 'Failed'];
     $h = '<div class="overflow-x-auto"><table class="tbl"><tr><th>Where</th><th>Orders</th><th>Status</th><th>Time</th><th></th></tr>';
     foreach ($rows as $r) {
-        $h .= '<tr><td>' . te(['meta' => 'Meta', 'tiktok' => 'TikTok', 'ga4' => 'GA4', 'telegram' => 'Telegram', 'gsheet' => 'Google Sheet'][$r['kind']] ?? $r['kind']) . '</td>'
+        $h .= '<tr><td>' . te(['meta' => 'Meta', 'tiktok' => 'TikTok', 'ga4' => 'GA4', 'telegram' => 'Telegram', 'gsheet' => 'Google Sheet', 'site' => 'Website'][$r['kind']] ?? $r['kind']) . '</td>'
             . '<td class="text-sm">' . te((string) $r['label']) . '</td>'
             . '<td><span class="badge ' . ($badge[$r['status']] ?? '') . '">' . te($label[$r['status']] ?? $r['status']) . '</span>'
             . ($r['last_error'] ? '<div class="text-xs text-rose-700 mt-1 max-w-72">' . te($r['last_error']) . '</div>' : '') . '</td>'
@@ -256,6 +256,7 @@ $outboxTable = function (array $rows, string $tab): string {
           <div class="text-xs text-slate-500">Delivery URL:</div>
           <div class="font-mono text-xs break-all bg-slate-50 border rounded px-2 py-1 select-all"><?= te(url('webhook/woocommerce/' . $i['token'])) ?></div>
           <div class="text-xs text-slate-500">Last order received: <?= bn_date($i['last_received_at'], true) ?></div>
+          <?php if (!empty($i['status_url'])): ?><div class="text-xs text-emerald-700">Order status and tracking code go back to: <?= te((string) parse_url((string) $i['status_url'], PHP_URL_HOST)) ?></div><?php endif; ?>
           <details class="pt-1" <?= App\Services\WooSync::hasKeys($i) ? 'open' : '' ?>><summary class="cursor-pointer text-xs text-emerald-700">Import existing products and orders in one click</summary>
             <div class="mt-2 space-y-3 rounded-lg border border-slate-200 p-3">
               <ol class="text-xs text-slate-600 list-decimal pl-5 space-y-0.5">

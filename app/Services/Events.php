@@ -48,6 +48,7 @@ final class Events
         }
         self::safe(fn() => Tracking::onStatus($order, $to));
         self::safe(fn() => GoogleSheets::onEvent($order));
+        self::safe(fn() => SiteStatus::onEvent($order));
         $tg = match ($to) {
             'cancelled' => 'cancelled',
             'delivered', 'partial' => 'delivered',
@@ -56,6 +57,15 @@ final class Events
         };
         if ($tg !== null) {
             self::safe(fn() => Telegram::onEvent($order, $tg));
+        }
+    }
+
+    /** বুকিং শেষ: ট্র্যাকিং কোড এখন আছে */
+    public static function orderBooked(int $orderId): void
+    {
+        $order = DB::one('SELECT * FROM orders WHERE id = ?', [$orderId]);
+        if ($order && !self::$muted) {
+            self::safe(fn() => SiteStatus::onEvent($order));
         }
     }
 

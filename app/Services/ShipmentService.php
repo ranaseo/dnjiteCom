@@ -70,6 +70,7 @@ final class ShipmentService
                 StockService::deductForOrder($o);
                 Activity::log('order.booked', 'order', (int) $o['id'], ['courier' => $courier, 'consignment_id' => $r['consignment_id']], $businessId);
             });
+            Events::orderBooked((int) $o['id']);
             SmsService::forOrder((int) $o['id'], 'booked');
             $booked++;
         }

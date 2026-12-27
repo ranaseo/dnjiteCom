@@ -77,6 +77,8 @@ return [
             'api_key' => 'text|null',
             'api_secret' => 'text|null',
             'last_import_at' => 'datetime|null',
+            // অর্ডারের অবস্থা ফেরত পাঠানোর ঠিকানা (সাইট নিজে সই করে জানায়, SiteStatus দেখুন)
+            'status_url' => 'string:255|null',
             'created_at' => 'datetime|null',
         ],
         'indexes' => [['token', true], ['public_key', true]],
