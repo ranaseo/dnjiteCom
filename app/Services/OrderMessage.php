@@ -70,7 +70,7 @@ final class OrderMessage
         foreach (DB::all("SELECT * FROM shipments WHERE order_id IN ($in) AND status <> 'cancelled' ORDER BY id", $ids) as $s) {
             $ships[(int) $s['order_id']] = $s;
         }
-        foreach (DB::all("SELECT order_id, status, created_at FROM sms_logs WHERE business_id = ? AND order_id IN ($in) AND status IN ('whatsapp','phone','sent') ORDER BY id", array_merge([$bid], $ids)) as $m) {
+        foreach (DB::all("SELECT order_id, status, created_at FROM sms_logs WHERE business_id = ? AND order_id IN ($in) AND status IN ('whatsapp','phone','sent','call') ORDER BY id", array_merge([$bid], $ids)) as $m) {
             $last[(int) $m['order_id']] = $m;
         }
         $tpls = self::templates($bid);
@@ -101,6 +101,6 @@ final class OrderMessage
 
     public static function howLabel(string $status): string
     {
-        return ['whatsapp' => 'WhatsApp', 'phone' => 'ফোনের SMS', 'sent' => 'SMS', 'failed' => 'SMS যায়নি', 'skipped' => 'SMS বন্ধ'][$status] ?? 'SMS';
+        return ['call' => 'ফোন কল', 'whatsapp' => 'WhatsApp', 'phone' => 'ফোনের SMS', 'sent' => 'SMS', 'failed' => 'SMS যায়নি', 'skipped' => 'SMS বন্ধ'][$status] ?? 'SMS';
     }
 }

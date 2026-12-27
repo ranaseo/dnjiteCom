@@ -195,13 +195,13 @@ final class OrderController
         redirect("/orders/$id");
     }
 
-    /** WhatsApp বা ফোনের SMS খুললে মনে রাখা; 'sms' হলে দোকানের গেটওয়ে দিয়ে এখনই পাঠানো */
+    /** কল, WhatsApp বা ফোনের SMS চাপলে মনে রাখা; 'sms' হলে দোকানের গেটওয়ে দিয়ে এখনই পাঠানো */
     public function message(Request $req, string $id): Response
     {
         $order = $this->find((int) $id);
         $how = $req->str('how');
         $text = trim(str_replace("\r", '', $req->str('text')));
-        if (!in_array($how, ['whatsapp', 'phone', 'sms'], true) || mb_strlen($text) > 1500) {
+        if (!in_array($how, ['whatsapp', 'phone', 'sms', 'call'], true) || mb_strlen($text) > 1500) {
             throw new \InvalidArgumentException('মেসেজ ঠিক নেই');
         }
         if ($how === 'sms') {
@@ -216,7 +216,7 @@ final class OrderController
             }
             return Response::json(['ok' => true]);
         }
-        DB::insert('sms_logs', ['business_id' => bid(), 'order_id' => $order['id'], 'phone' => $order['recipient_phone'], 'message' => $text, 'status' => $how, 'created_at' => now()]);
+        DB::insert('sms_logs', ['business_id' => bid(), 'order_id' => $order['id'], 'phone' => $order['recipient_phone'], 'message' => $how === 'call' ? '' : $text, 'status' => $how, 'created_at' => now()]);
         return Response::json(['ok' => true]);
     }
 

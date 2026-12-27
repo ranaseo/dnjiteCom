@@ -1253,8 +1253,11 @@ return [
         'ফোনের SMS' => 'Phone SMS',
         ': এইমাত্র' => ': just now',
         '✓ SMS গেছে' => '✓ SMS sent',
+        'ফোন কল' => 'Phone call',
+        'কল' => 'Call',
     ],
     'app' => [
+        'ফোন কল' => 'Phone call',
         'অর্ডার যাচাই' => 'Check the order',
         'ফোনে পাইনি' => 'Could not reach',
         'কনফার্ম হয়েছে' => 'Confirmed',

@@ -359,7 +359,7 @@
       msgBox.querySelectorAll('[data-tpl]').forEach((b) => { const on = b.dataset.tpl === k; b.setAttribute('aria-pressed', on); b.classList.toggle('btn-primary', on); });
       sync();
     };
-    const mark = (r, how) => { const l = r.querySelector('[data-msg-last]'); if (l) l.textContent = { whatsapp: 'WhatsApp', phone: 'ফোনের SMS', sms: 'SMS' }[how] + ': এইমাত্র'; };
+    const mark = (r, how) => { const l = r.querySelector('[data-msg-last]'); if (l) l.textContent = { call: 'ফোন কল', whatsapp: 'WhatsApp', phone: 'ফোনের SMS', sms: 'SMS' }[how] + ': এইমাত্র'; };
     const log = (r, how, t) => { postJson(r.dataset.msgUrl, { how, text: t }).then(() => mark(r, how)).catch(() => {}); };
     Object.keys(tpls).forEach((k) => {
       const b = document.createElement('button');
@@ -373,6 +373,7 @@
       const r = e.target.closest('[data-msg]');
       if (!r) return;
       const d = JSON.parse(r.dataset.msg);
+      if (e.target.closest('[data-msg-call]')) { log(r, 'call', ''); return; }
       if (e.target.closest('[data-msg-direct]')) { log(r, 'whatsapp', fill(tpls[d.tpl].text, d.vars)); return; }
       if (!e.target.closest('[data-msg-open]')) return;
       row = r; cur = d; status.textContent = ''; if (smsBtn) smsBtn.disabled = false;

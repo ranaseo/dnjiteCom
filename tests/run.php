@@ -1456,6 +1456,7 @@ $lp = http('GET', '/orders')->body;
 check('তালিকায় আর অর্ডারে বোতাম', str_contains($lp, 'data-msg-direct') && str_contains($lp, 'id="msgBox"') && str_contains(http('GET', "/orders/$mo")->body, 'data-msg-open'));
 $mj = fn(array $p, ?int $id = null) => http('POST', '/orders/' . ($id ?? $mo) . '/message', $p, ['Accept' => 'application/json']);
 check('WhatsApp করলে মনে রাখে', $mj(['how' => 'whatsapp', 'text' => 'হ্যালো'])->status === 200 && $mm()['last']['status'] === 'whatsapp' && str_contains(http('GET', "/orders/$mo")->body, 'হ্যালো'));
+check('কল বোতাম আছে, চাপলে মনে রাখে', str_contains($lp, 'tel:01711200001') && $mj(['how' => 'call'])->status === 200 && $mm()['last']['status'] === 'call' && str_contains(http('GET', "/orders/$mo")->body, 'ফোন কল'));
 Settings::set($A['bid'], 'sms_enabled', '0');
 check('SMS বন্ধ থাকলে জানায়', $mj(['how' => 'sms', 'text' => 'x'])->status === 422);
 Settings::set($A['bid'], 'sms_enabled', '1');
