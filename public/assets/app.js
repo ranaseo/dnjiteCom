@@ -339,4 +339,53 @@
       btn.textContent = btn.dataset.recStop;
     });
   });
+
+  // এক ক্লিকে WhatsApp বা SMS (OrderMessage)
+  const msgBox = $('#msgBox');
+  if (msgBox) {
+    const tpls = JSON.parse($('#msgTpls').textContent), text = $('#msgText'), status = msgBox.querySelector('[data-msg-status]');
+    const go = (k) => msgBox.querySelector('[data-msg-go="' + k + '"]'), smsBtn = msgBox.querySelector('[data-msg-sms]');
+    let row = null, cur = null;
+    // OrderMessage::fill-এর মতোই
+    const fill = (t, v) => t.replace(/^[^\n:{}]*:[ ]*(\{[a-z]+\})[ ]*(?:\n|(?![\s\S]))/gmu, (m, k) => (v[k] === '' ? '' : m)).replace(/\{[a-z]+\}/g, (k) => v[k] ?? k).replace(/ +([,।])/g, '$1').replace(/ {2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trimStart();
+    const sync = () => {
+      const t = text.value, uni = /[^\x00-\x7F]/.test(t), n = [...t].length, one = uni ? 70 : 160, many = uni ? 67 : 153;
+      go('whatsapp').href = 'https://wa.me/88' + cur.phone + '?text=' + encodeURIComponent(t);
+      go('phone').href = 'sms:+88' + cur.phone + '?&body=' + encodeURIComponent(t);
+      msgBox.querySelector('[data-msg-count]').textContent = bn(n) + ' অক্ষর, SMS দিলে ' + bn(n <= one ? 1 : Math.ceil(n / many)) + 'টা';
+    };
+    const pick = (k) => {
+      text.value = fill(tpls[k].text, cur.vars);
+      msgBox.querySelectorAll('[data-tpl]').forEach((b) => { const on = b.dataset.tpl === k; b.setAttribute('aria-pressed', on); b.classList.toggle('btn-primary', on); });
+      sync();
+    };
+    const mark = (r, how) => { const l = r.querySelector('[data-msg-last]'); if (l) l.textContent = { whatsapp: 'WhatsApp', phone: 'ফোনের SMS', sms: 'SMS' }[how] + ': এইমাত্র'; };
+    const log = (r, how, t) => { postJson(r.dataset.msgUrl, { how, text: t }).then(() => mark(r, how)).catch(() => {}); };
+    Object.keys(tpls).forEach((k) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn btn-sm'; b.dataset.tpl = k; b.textContent = tpls[k].label;
+      b.addEventListener('click', () => pick(k));
+      msgBox.querySelector('[data-msg-tpls]').append(b);
+    });
+    if (window.matchMedia('(pointer: coarse)').matches) go('phone').classList.remove('hidden');
+    text.addEventListener('input', sync);
+    document.addEventListener('click', (e) => {
+      const r = e.target.closest('[data-msg]');
+      if (!r) return;
+      const d = JSON.parse(r.dataset.msg);
+      if (e.target.closest('[data-msg-direct]')) { log(r, 'whatsapp', fill(tpls[d.tpl].text, d.vars)); return; }
+      if (!e.target.closest('[data-msg-open]')) return;
+      row = r; cur = d; status.textContent = ''; if (smsBtn) smsBtn.disabled = false;
+      msgBox.querySelector('[data-msg-to]').textContent = (d.vars['{name}'] ? d.vars['{name}'] + ', ' : '') + d.phone + ' (' + d.vars['{invoice}'] + ')';
+      pick(d.tpl); msgBox.showModal();
+    });
+    ['whatsapp', 'phone'].forEach((k) => go(k).addEventListener('click', () => { log(row, k, text.value); msgBox.close(); }));
+    msgBox.querySelector('[data-msg-close]').addEventListener('click', () => msgBox.close());
+    msgBox.addEventListener('click', (e) => { if (e.target === msgBox) msgBox.close(); });
+    smsBtn?.addEventListener('click', async () => {
+      smsBtn.disabled = true; status.textContent = 'পাঠানো হচ্ছে…';
+      try { await postJson(row.dataset.msgUrl, { how: 'sms', text: text.value }); status.textContent = '✓ SMS গেছে'; mark(row, 'sms'); }
+      catch (err) { status.textContent = '✗ ' + err.message; smsBtn.disabled = false; }
+    });
+  }
 })();

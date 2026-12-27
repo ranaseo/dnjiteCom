@@ -1,7 +1,7 @@
 <?php
 use App\Services\Couriers\Couriers;
 
-$tabs = ['general' => 'General', 'couriers' => 'Courier', 'sms' => 'SMS', 'telegram' => 'Telegram', 'gsheet' => 'Google Sheets', 'messenger' => 'Messenger', 'tracking' => 'Ad tracking', 'fraud' => 'Fraud check', 'integrations' => 'Website connection'];
+$tabs = ['general' => 'General', 'couriers' => 'Courier', 'sms' => 'SMS', 'messages' => 'Message texts', 'telegram' => 'Telegram', 'gsheet' => 'Google Sheets', 'messenger' => 'Messenger', 'tracking' => 'Ad tracking', 'fraud' => 'Fraud check', 'integrations' => 'Website connection'];
 if (!isset($tabs[$tab])) {
     $tab = $tab === 'webhooks' ? 'couriers' : 'general';
 }
@@ -240,6 +240,19 @@ $outboxTable = function (array $rows, string $tab): string {
     <textarea name="sms_tpl_booked" rows="2" class="input"><?= e($v['sms_tpl_booked']) ?></textarea>
     <p class="hint">Available: {name} {shop} {invoice} {amount} {tracking}. A Bangla SMS holds 70 characters per part, so keep it short to save cost.</p>
   </div>
+  <button class="btn btn-primary">Save</button>
+</form>
+<?php endif; ?>
+
+<?php if ($tab === 'messages'): ?>
+<form method="post" action="<?= e(url('settings/messages')) ?>" class="card card-b space-y-4 max-w-3xl">
+  <?= csrf_field() ?>
+  <p class="text-sm text-slate-700">The <b>WhatsApp</b> and <b>Message</b> buttons next to an order fill in these texts. The right one is picked from the order status.</p>
+  <p class="hint">Filled in for you: <?php foreach (['name' => 'Name', 'shop' => 'Shop', 'invoice' => 'order number', 'items' => 'product list', 'amount' => 'amount to pay', 'address' => 'Address', 'courier' => 'Courier', 'tracking' => 'tracking link'] as $k => $l): ?><code>{<?= $k ?>}</code> <?= te($l) ?> &nbsp; <?php endforeach; ?></p>
+  <?php foreach (App\Services\OrderMessage::TEMPLATES as $k => [$l]): ?>
+  <div><label class="label" for="mt-<?= $k ?>"><?= te($l) ?></label><textarea id="mt-<?= $k ?>" name="msg_tpl_<?= $k ?>" rows="<?= $k === 'blank' ? 2 : 6 ?>" maxlength="1000" class="input"><?= e($v['msg_tpl_' . $k]) ?></textarea></div>
+  <?php endforeach; ?>
+  <p class="hint">Clear a box and save to bring back the original text.</p>
   <button class="btn btn-primary">Save</button>
 </form>
 <?php endif; ?>

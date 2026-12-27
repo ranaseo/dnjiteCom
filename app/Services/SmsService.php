@@ -40,6 +40,11 @@ final class SmsService
         self::send($bid, $o['recipient_phone'], $msg, $orderId);
     }
 
+    public static function ready(int $businessId): bool
+    {
+        return Settings::get($businessId, 'sms_enabled') === '1' && Settings::get($businessId, 'sms_url', '') !== '';
+    }
+
     public static function send(int $businessId, string $phone, string $message, ?int $orderId = null): bool
     {
         $url = (string) Settings::get($businessId, 'sms_url', '');

@@ -12,6 +12,8 @@ use App\Services\Couriers\Couriers;
 use App\Services\FraudService;
 use App\Services\OrderParser;
 use App\Services\OrderService;
+use App\Services\SmsService;
+use App\Services\OrderMessage;
 use App\Services\OrderStatus;
 use App\Services\Phone;
 use App\Services\Settings;
@@ -70,10 +72,12 @@ final class OrderController
         foreach (DB::all('SELECT status, COUNT(*) AS c FROM orders WHERE business_id = ? GROUP BY status', [$b]) as $r) {
             $counts[$r['status']] = (int) $r['c'];
         }
+        $calls = \App\Services\AutoCall::latest($b, array_map(fn($o) => (int) $o['id'], $orders));
         return view('orders/index', [
+            'msgs' => OrderMessage::forOrders($b, (string) business()['name'], $orders, $calls), 'msgTpls' => OrderMessage::templates($b), 'smsReady' => SmsService::ready($b),
             'title' => 'অর্ডার', 'orders' => $orders, 'counts' => $counts, 'total' => $total,
             'page' => $page, 'pages' => (int) ceil($total / $per),
-            'calls' => \App\Services\AutoCall::latest($b, array_map(fn($o) => (int) $o['id'], $orders)),
+            'calls' => $calls,
             'filters' => compact('status', 'q', 'source', 'from', 'to'),
         ]);
     }
@@ -131,7 +135,9 @@ final class OrderController
     {
         $order = $this->find((int) $id);
         $b = bid();
+        $calls = DB::all('SELECT * FROM auto_calls WHERE order_id = ? AND business_id = ? ORDER BY id DESC', [$order['id'], $b]);
         return view('orders/show', [
+            'msg' => OrderMessage::forOrders($b, (string) business()['name'], [$order], $calls ? [(int) $order['id'] => $calls[0]] : [])[(int) $order['id']], 'msgTpls' => OrderMessage::templates($b), 'smsReady' => SmsService::ready($b),
             'title' => 'অর্ডার ' . $order['invoice'],
             'order' => $order,
             'customer' => DB::one('SELECT * FROM customers WHERE id = ?', [$order['customer_id']]),
@@ -141,7 +147,7 @@ final class OrderController
             'duplicates' => OrderService::duplicates($b, $order['recipient_phone'], (int) $order['id']),
             'fraud' => Auth::can('fraud.check') ? FraudService::check($b, $order['recipient_phone'], false, false) : null,
             'couriers' => Couriers::configured($b),
-            'calls' => DB::all('SELECT * FROM auto_calls WHERE order_id = ? AND business_id = ? ORDER BY id DESC', [$order['id'], $b]),
+            'calls' => $calls,
             'canCall' => in_array($order['status'], ['new', 'hold'], true) && \App\Services\AutoCall::ready($b),
             'sms' => DB::all('SELECT * FROM sms_logs WHERE order_id = ? ORDER BY id DESC', [$order['id']]),
         ]);
@@ -187,6 +193,31 @@ final class OrderController
         }
         flash('success', 'স্ট্যাটাস: ' . OrderStatus::label($to));
         redirect("/orders/$id");
+    }
+
+    /** WhatsApp বা ফোনের SMS খুললে মনে রাখা; 'sms' হলে দোকানের গেটওয়ে দিয়ে এখনই পাঠানো */
+    public function message(Request $req, string $id): Response
+    {
+        $order = $this->find((int) $id);
+        $how = $req->str('how');
+        $text = trim(str_replace("\r", '', $req->str('text')));
+        if (!in_array($how, ['whatsapp', 'phone', 'sms'], true) || mb_strlen($text) > 1500) {
+            throw new \InvalidArgumentException('মেসেজ ঠিক নেই');
+        }
+        if ($how === 'sms') {
+            if ($text === '') {
+                throw new \InvalidArgumentException('মেসেজ লিখুন');
+            }
+            if (!SmsService::ready(bid())) {
+                throw new \InvalidArgumentException('আগে সেটিংস থেকে SMS চালু করুন');
+            }
+            if (!SmsService::send(bid(), (string) $order['recipient_phone'], $text, (int) $order['id'])) {
+                throw new \RuntimeException('SMS যায়নি। SMS-এর সেটিংস আর ব্যালেন্স দেখুন');
+            }
+            return Response::json(['ok' => true]);
+        }
+        DB::insert('sms_logs', ['business_id' => bid(), 'order_id' => $order['id'], 'phone' => $order['recipient_phone'], 'message' => $text, 'status' => $how, 'created_at' => now()]);
+        return Response::json(['ok' => true]);
     }
 
     public function bulkStatus(Request $req): never

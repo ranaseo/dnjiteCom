@@ -40,7 +40,7 @@ final class IncompleteService
     }
 
     /** গ্রাহকের পাঠানো লেখার লিংক অকেজো করা: নইলে কেউ অন্যের নম্বর আর নিজের লিংক দিয়ে সেলারকে দিয়ে স্প্যাম পাঠাতে পারত */
-    private static function plain(string $s): string
+    public static function plain(string $s): string
     {
         $s = preg_replace('#https?://|www\.#iu', ' ', $s) ?? '';
         $s = preg_replace('/(?<=[\p{L}\p{N}_-])\.(?=\p{L})/u', ' ', $s) ?? ''; // "x.com" → "x com", তাই আর লিংক হয় না

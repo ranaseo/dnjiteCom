@@ -1,7 +1,7 @@
 <?php
 use App\Services\Couriers\Couriers;
 
-$tabs = ['general' => 'সাধারণ', 'couriers' => 'কুরিয়ার', 'sms' => 'SMS', 'telegram' => 'Telegram', 'gsheet' => 'Google Sheets', 'messenger' => 'Messenger', 'tracking' => 'বিজ্ঞাপন ট্র্যাকিং', 'fraud' => 'ফ্রড চেক', 'integrations' => 'ওয়েবসাইট সংযোগ'];
+$tabs = ['general' => 'সাধারণ', 'couriers' => 'কুরিয়ার', 'sms' => 'SMS', 'messages' => 'মেসেজের লেখা', 'telegram' => 'Telegram', 'gsheet' => 'Google Sheets', 'messenger' => 'Messenger', 'tracking' => 'বিজ্ঞাপন ট্র্যাকিং', 'fraud' => 'ফ্রড চেক', 'integrations' => 'ওয়েবসাইট সংযোগ'];
 if (!isset($tabs[$tab])) {
     $tab = $tab === 'webhooks' ? 'couriers' : 'general';
 }
@@ -240,6 +240,19 @@ $outboxTable = function (array $rows, string $tab): string {
     <textarea name="sms_tpl_booked" rows="2" class="input"><?= e($v['sms_tpl_booked']) ?></textarea>
     <p class="hint">ব্যবহারযোগ্য: {name} {shop} {invoice} {amount} {tracking}। বাংলা SMS-এ ৭০ অক্ষরে এক পার্ট — ছোট রাখলে খরচ কম।</p>
   </div>
+  <button class="btn btn-primary">সেভ</button>
+</form>
+<?php endif; ?>
+
+<?php if ($tab === 'messages'): ?>
+<form method="post" action="<?= e(url('settings/messages')) ?>" class="card card-b space-y-4 max-w-3xl">
+  <?= csrf_field() ?>
+  <p class="text-sm text-slate-700">অর্ডারের পাশের <b>WhatsApp</b> আর <b>মেসেজ</b> বোতাম চাপলে এই লেখাগুলো নিজে থেকে বসে। অর্ডারের অবস্থা দেখে ঠিক লেখাটা বাছাই হয়।</p>
+  <p class="hint">নিজে থেকে বসবে: <?php foreach (['name' => 'নাম', 'shop' => 'দোকান', 'invoice' => 'অর্ডার নম্বর', 'items' => 'পণ্যের তালিকা', 'amount' => 'কত টাকা দেবেন', 'address' => 'ঠিকানা', 'courier' => 'কুরিয়ার', 'tracking' => 'ট্র্যাকিং লিংক'] as $k => $l): ?><code>{<?= $k ?>}</code> <?= e($l) ?> &nbsp; <?php endforeach; ?></p>
+  <?php foreach (App\Services\OrderMessage::TEMPLATES as $k => [$l]): ?>
+  <div><label class="label" for="mt-<?= $k ?>"><?= e($l) ?></label><textarea id="mt-<?= $k ?>" name="msg_tpl_<?= $k ?>" rows="<?= $k === 'blank' ? 2 : 6 ?>" maxlength="1000" class="input"><?= e($v['msg_tpl_' . $k]) ?></textarea></div>
+  <?php endforeach; ?>
+  <p class="hint">কোনো ঘর খালি করে সেভ করলে আগের লেখা ফিরে আসবে।</p>
   <button class="btn btn-primary">সেভ</button>
 </form>
 <?php endif; ?>

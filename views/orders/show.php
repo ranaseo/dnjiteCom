@@ -111,7 +111,7 @@ $editable = in_array($o['status'], ['new', 'confirmed', 'hold'], true);
     <div class="card">
       <div class="card-h"><h2>ইতিহাস</h2></div>
       <ul class="card-b space-y-2 text-sm">
-        <?php foreach ($sms as $m): ?><li class="flex gap-3"><span class="text-xs text-slate-500 w-32 shrink-0"><?= bn_date($m['created_at'], true) ?></span><span>SMS (<?= e($m['status']) ?>): <?= e($m['message']) ?></span></li><?php endforeach; ?>
+        <?php foreach ($sms as $m): ?><li class="flex gap-3"><span class="text-xs text-slate-500 w-32 shrink-0"><?= bn_date($m['created_at'], true) ?></span><span class="whitespace-pre-line min-w-0"><b class="font-medium"><?= e(App\Services\OrderMessage::howLabel((string) $m['status'])) ?>:</b> <?= e($m['message']) ?></span></li><?php endforeach; ?>
         <?php foreach ($activity as $a): $d = json_decode((string) $a['details'], true) ?: []; ?>
           <li class="flex gap-3"><span class="text-xs text-slate-500 w-32 shrink-0"><?= bn_date($a['created_at'], true) ?></span>
             <span><?= e($a['user_name'] ?? 'সিস্টেম') ?> — <?= e(match ($a['action']) { 'order.created' => 'অর্ডার তৈরি', 'order.updated' => 'অর্ডার এডিট', 'order.status' => 'অবস্থা: ' . OrderStatus::label($d['from'] ?? '') . ' → ' . OrderStatus::label($d['to'] ?? ''), 'order.booked' => 'কুরিয়ারে বুক (' . ($d['courier'] ?? '') . ')', default => $a['action'] }) ?></span></li>
@@ -128,6 +128,10 @@ $editable = in_array($o['status'], ['new', 'confirmed', 'hold'], true);
         <div class="font-medium text-base"><?= e($o['recipient_name']) ?> <?php if ($customer && (int) $customer['is_blocked'] === 1): ?><span class="badge bg-rose-600 text-white">ব্লকড</span><?php endif; ?></div>
         <div class="num"><a href="tel:<?= e($o['recipient_phone']) ?>"><?= e($o['recipient_phone']) ?></a></div>
         <div class="text-slate-600"><?= e($o['recipient_address']) ?></div>
+        <?php if (can('orders.confirm')): ?><div class="pt-1" data-msg="<?= e(json_encode(['phone' => $msg['phone'], 'tpl' => $msg['tpl'], 'vars' => $msg['vars']], JSON_UNESCAPED_UNICODE)) ?>" data-msg-url="<?= e(url('orders/' . $o['id'] . '/message')) ?>"><div class="flex gap-2">
+              <a href="<?= e($msg['wa']) ?>" target="_blank" rel="noopener" class="btn  !text-green-800 !border-green-700" data-msg-direct><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.2-.1-1.500-.7-1.700-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.700 6.700 0 01-3.300-2.900c-.3-.4.300-.4.700-1.300.1-.2 0-.300 0-.4l-.8-1.800c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.300c-.2.300-.9.9-.9 2.200s1 2.500 1.100 2.700c.1.2 1.900 2.900 4.600 4 1.700.7 2.400.8 3.200.7.5-.1 1.500-.6 1.700-1.200.2-.6.2-1.100.2-1.200-.1-.1-.3-.2-.5-.300z"/></svg> WhatsApp</a>
+              <button type="button" class="btn " data-msg-open>মেসেজ</button>
+              </div><div class="text-xs text-slate-500 mt-1 empty:hidden" data-msg-last><?php if ($msg['last']): ?><?= e(App\Services\OrderMessage::howLabel((string) $msg['last']['status'])) ?>: <?= bn_date((string) $msg['last']['created_at'], true) ?><?php endif; ?></div></div><?php endif; ?>
         <?php foreach ($calls as $c): [$cl, $cc] = App\Services\AutoCall::describe($c); ?><div class="flex flex-wrap items-center gap-2 text-xs text-slate-500"><span class="badge <?= $cc ?>">কল: <?= e($cl) ?></span><?= bn_date((string) ($c['called_at'] ?? $c['due_at']), true) ?><?= $c['error'] ? ' · ' . e($c['error']) : '' ?></div><?php endforeach; ?>
         <?php if ($canCall && can('orders.confirm')): ?><form method="post" action="<?= e(url('orders/' . $o['id'] . '/call')) ?>"><?= csrf_field() ?><button class="btn btn-sm" data-confirm="গ্রাহকের কাছে এখনই অটো কল যাবে। দেবেন?">অটো কল দিন</button></form><?php endif; ?>
         <?php if ($customer && $customer['block_reason']): ?><div class="text-rose-700 text-xs">ব্লকের কারণ: <?= e($customer['block_reason']) ?></div><?php endif; ?>
@@ -155,3 +159,4 @@ $editable = in_array($o['status'], ['new', 'confirmed', 'hold'], true);
     <?php endif; ?>
   </div>
 </div>
+<?php include BASE_PATH . '/views/orders/_message.php'; ?>

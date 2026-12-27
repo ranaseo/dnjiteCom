@@ -60,7 +60,11 @@ $all = array_sum($counts);
             <?php if ($o['adv_status'] === 'pending'): ?><span class="badge bg-pink-100 text-pink-800" title="TrxID <?= te((string) $o['adv_trx']) ?>">Advance to verify</span><?php elseif ($o['adv_status'] === 'verified'): ?><span class="badge bg-green-100 text-green-800">Advance ✓</span><?php endif; ?>
             <?php if ($o['warning']): ?><span class="badge bg-amber-100 text-amber-800" title="<?= te($o['warning']) ?>">⚠ Repeat order</span><?php endif; ?></td>
           <td><?= te($o['recipient_name']) ?> <?php if ((int) $o['is_blocked'] === 1): ?><span class="badge bg-rose-600 text-white">Blocked</span><?php endif; ?>
-            <div class="text-xs text-slate-500 num"><a href="<?= e(url('fraud', ['phone' => $o['recipient_phone']])) ?>" class="text-slate-500" title="Fraud check"><?= te($o['recipient_phone']) ?></a></div></td>
+            <div class="text-xs text-slate-500 num"><a href="<?= e(url('fraud', ['phone' => $o['recipient_phone']])) ?>" class="text-slate-500" title="Fraud check"><?= te($o['recipient_phone']) ?></a></div>
+            <?php if (can('orders.confirm')): $mg = $msgs[(int) $o['id']]; ?><div class="mt-1.5" data-msg="<?= e(json_encode(['phone' => $mg['phone'], 'tpl' => $mg['tpl'], 'vars' => $mg['vars']], JSON_UNESCAPED_UNICODE)) ?>" data-msg-url="<?= e(url('orders/' . $o['id'] . '/message')) ?>"><div class="flex gap-1.5">
+              <a href="<?= e($mg['wa']) ?>" target="_blank" rel="noopener" class="btn btn-sm !text-green-800 !border-green-700" data-msg-direct><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.2-.1-1.500-.7-1.700-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.700 6.700 0 01-3.300-2.900c-.3-.4.300-.4.700-1.300.1-.2 0-.300 0-.4l-.8-1.800c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.300c-.2.300-.9.9-.9 2.200s1 2.500 1.100 2.700c.1.2 1.900 2.900 4.600 4 1.700.7 2.400.8 3.200.7.5-.1 1.500-.6 1.700-1.200.2-.6.2-1.100.2-1.200-.1-.1-.3-.2-.5-.300z"/></svg> WhatsApp</a>
+              <button type="button" class="btn btn-sm" data-msg-open>Message</button>
+              </div><div class="text-xs text-slate-500 mt-1 empty:hidden" data-msg-last><?php if ($mg['last']): ?><?= te(App\Services\OrderMessage::howLabel((string) $mg['last']['status'])) ?>: <?= bn_date((string) $mg['last']['created_at'], true) ?><?php endif; ?></div></div><?php endif; ?></td>
           <td class="text-slate-600 max-w-64"><div class="line-clamp-2"><?= te($o['recipient_address']) ?></div></td>
           <td class="text-right num"><?= money($o['total']) ?></td>
           <td class="text-right num font-medium"><?= money($o['cod_amount']) ?></td>
@@ -83,4 +87,5 @@ $all = array_sum($counts);
     </div>
   <?php endif; ?>
 </form>
+<?php include BASE_PATH . '/views/orders/_message.php'; ?>
 <script>window.LABEL_URL = <?= json_encode(url('labels')) ?>;</script>

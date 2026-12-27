@@ -177,6 +177,7 @@ $r->group(['auth', 'csrf'], function ($r) {
     $r->post('/auto-call/connect', [App\Controllers\AutoCallController::class, 'connect'], ['perm:settings.manage']);
     $r->post('/auto-call/voice/{slot}', [App\Controllers\AutoCallController::class, 'voice'], ['perm:settings.manage']);
     $r->post('/auto-call/test', [App\Controllers\AutoCallController::class, 'test'], ['perm:settings.manage']);
+    $r->post('/orders/{id}/message', [OrderController::class, 'message'], ['perm:orders.confirm']);
     $r->post('/orders/{id}/call', [App\Controllers\AutoCallController::class, 'order'], ['perm:orders.confirm']);
     $r->get('/settings', [SettingsController::class, 'index'], ['perm:settings.manage']);
     $r->post('/settings/{section}', [SettingsController::class, 'save'], ['perm:settings.manage']);

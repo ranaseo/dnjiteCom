@@ -28,6 +28,7 @@ final class SettingsController
         'steadfast' => ['steadfast_api_key', 'steadfast_secret_key', 'steadfast_webhook_token', 'steadfast_base_url', 'return_charge_steadfast'],
         'pathao' => ['pathao_client_id', 'pathao_client_secret', 'pathao_username', 'pathao_password', 'pathao_store_id', 'pathao_sandbox', 'pathao_webhook_secret', 'return_charge_pathao'],
         'sms' => ['sms_enabled', 'sms_url', 'sms_api_key', 'sms_sender_id', 'sms_on_confirmed', 'sms_on_booked', 'sms_tpl_confirmed', 'sms_tpl_booked'],
+        'messages' => ['msg_tpl_confirm', 'msg_tpl_nocall', 'msg_tpl_confirmed', 'msg_tpl_booked', 'msg_tpl_delivered', 'msg_tpl_blank'],
         'fraud' => ['fraud_safe_rate', 'fraud_risky_rate'],
         'tracking' => [
             'meta_pixel_id', 'meta_capi_token', 'meta_test_code', 'meta_event_confirmed', 'meta_event_delivered',
@@ -58,6 +59,9 @@ final class SettingsController
             foreach ($events as $trigger => $default) {
                 $values["{$platform}_event_{$trigger}"] = Tracking::eventName($b, $platform, $trigger);
             }
+        }
+        foreach (\App\Services\OrderMessage::TEMPLATES as $k => [, $text]) {
+            $values['msg_tpl_' . $k] = $values['msg_tpl_' . $k] ?: $text;
         }
         $values['ga4_on'] = (string) Settings::get($b, 'ga4_on', '1');
         $values['clarity_on'] = (string) Settings::get($b, 'clarity_on', '1');
@@ -104,6 +108,10 @@ final class SettingsController
         }
         if ($field === 'ga4_measurement_id' && !preg_match('/^G-[A-Z0-9]{4,}$/i', $val)) {
             throw new \InvalidArgumentException('GA4 Measurement ID দেখতে এমন: G-XXXXXXXXXX');
+        }
+        if (str_starts_with($field, 'msg_tpl_')) {
+            $val = mb_substr(trim(str_replace("\r", '', $val)), 0, 1000);
+            return $val === trim(\App\Services\OrderMessage::TEMPLATES[substr($field, 8)][1]) ? '' : $val; // না বদলালে জমা রাখি না
         }
         if ($field === 'clarity_project_id') {
             // অনেকে পুরো কোড বা লিংক পেস্ট করেন, সেখান থেকে ID বের করি
