@@ -84,6 +84,9 @@ final class Kernel
             if (\App\Services\Outbox::hasDue()) {
                 \App\Services\Outbox::drain(3.0, 8);
             }
+            if (\App\Services\AutoCall::hasWork()) {
+                \App\Services\AutoCall::run(3.0, 2);
+            }
         } catch (\Throwable $e) {
             error_log('[outbox] ' . $e->getMessage());
         }

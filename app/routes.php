@@ -31,6 +31,7 @@ $r->get('/cron/courier-sync', [CronController::class, 'courierSync']);
 $r->post('/webhook/steadfast/{token}', [WebhookController::class, 'steadfast']);
 $r->post('/webhook/pathao/{token}', [WebhookController::class, 'pathao']);
 $r->post('/webhook/woocommerce/{token}', [WebhookController::class, 'woocommerce']);
+$r->post('/webhook/autocall/{token}', [App\Controllers\AutoCallController::class, 'webhook']);
 $r->get('/webhook/messenger/{token}', [App\Controllers\MessengerController::class, 'verify']);
 $r->post('/webhook/messenger/{token}', [App\Controllers\MessengerController::class, 'receive']);
 // প্রকাশ্য আইনি পাতা (Meta অ্যাপের জন্য দরকার)
@@ -171,6 +172,12 @@ $r->group(['auth', 'csrf'], function ($r) {
     $r->post('/store/coupons/{id}/delete', [App\Controllers\CouponController::class, 'delete'], ['perm:settings.manage']);
 
     // সেটিংস ও টিম
+    $r->get('/auto-call', [App\Controllers\AutoCallController::class, 'index'], ['perm:settings.manage']);
+    $r->post('/auto-call', [App\Controllers\AutoCallController::class, 'save'], ['perm:settings.manage']);
+    $r->post('/auto-call/connect', [App\Controllers\AutoCallController::class, 'connect'], ['perm:settings.manage']);
+    $r->post('/auto-call/voice/{slot}', [App\Controllers\AutoCallController::class, 'voice'], ['perm:settings.manage']);
+    $r->post('/auto-call/test', [App\Controllers\AutoCallController::class, 'test'], ['perm:settings.manage']);
+    $r->post('/orders/{id}/call', [App\Controllers\AutoCallController::class, 'order'], ['perm:orders.confirm']);
     $r->get('/settings', [SettingsController::class, 'index'], ['perm:settings.manage']);
     $r->post('/settings/{section}', [SettingsController::class, 'save'], ['perm:settings.manage']);
     $r->post('/settings/test/{courier}', [SettingsController::class, 'test'], ['perm:settings.manage']);

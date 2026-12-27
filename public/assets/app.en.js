@@ -307,4 +307,36 @@
       status.textContent = '✗ ' + err.message;
     } finally { btn.disabled = false; }
   }));
+
+  // অটো কলের কণ্ঠ: ফোন বা কম্পিউটারের মাইক থেকে রেকর্ড, তারপর ফাইলের ঘরে বসে
+  $$('[data-voice]').forEach((form) => {
+    const btn = form.querySelector('[data-rec]'), note = form.querySelector('[data-rec-note]'), play = form.querySelector('[data-rec-play]'), file = form.querySelector('input[type=file]');
+    const start = btn.textContent;
+    let rec = null, timer = null;
+    const show = (f) => { play.src = URL.createObjectURL(f); play.classList.remove('hidden'); note.textContent = 'Listen, then press Save if it sounds right'; };
+    file.addEventListener('change', () => file.files[0] && show(file.files[0]));
+    if (!navigator.mediaDevices || !window.MediaRecorder) { btn.classList.add('hidden'); return; }
+    btn.addEventListener('click', async () => {
+      if (rec) { rec.stop(); return; }
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { note.textContent = 'Allow microphone access'; return; }
+      const chunks = [];
+      rec = new MediaRecorder(stream);
+      rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      rec.onstop = () => {
+        clearInterval(timer);
+        stream.getTracks().forEach((t) => t.stop());
+        const type = (rec.mimeType || 'audio/webm').split(';')[0], ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+        const dt = new DataTransfer();
+        dt.items.add(new File(chunks, 'record.' + ext, { type }));
+        file.files = dt.files;
+        rec = null; btn.textContent = start;
+        show(file.files[0]);
+      };
+      let sec = 0;
+      const tick = () => { note.textContent = 'Recording… ' + bn(sec) + ' seconds'; if (sec++ >= 40 && rec) rec.stop(); };
+      rec.start(); tick(); timer = setInterval(tick, 1000);
+      btn.textContent = btn.dataset.recStop;
+    });
+  });
 })();

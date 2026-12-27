@@ -73,6 +73,7 @@ final class OrderController
         return view('orders/index', [
             'title' => 'অর্ডার', 'orders' => $orders, 'counts' => $counts, 'total' => $total,
             'page' => $page, 'pages' => (int) ceil($total / $per),
+            'calls' => \App\Services\AutoCall::latest($b, array_map(fn($o) => (int) $o['id'], $orders)),
             'filters' => compact('status', 'q', 'source', 'from', 'to'),
         ]);
     }
@@ -140,6 +141,8 @@ final class OrderController
             'duplicates' => OrderService::duplicates($b, $order['recipient_phone'], (int) $order['id']),
             'fraud' => Auth::can('fraud.check') ? FraudService::check($b, $order['recipient_phone'], false, false) : null,
             'couriers' => Couriers::configured($b),
+            'calls' => DB::all('SELECT * FROM auto_calls WHERE order_id = ? AND business_id = ? ORDER BY id DESC', [$order['id'], $b]),
+            'canCall' => in_array($order['status'], ['new', 'hold'], true) && \App\Services\AutoCall::ready($b),
             'sms' => DB::all('SELECT * FROM sms_logs WHERE order_id = ? ORDER BY id DESC', [$order['id']]),
         ]);
     }

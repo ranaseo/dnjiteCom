@@ -128,6 +128,8 @@ $editable = in_array($o['status'], ['new', 'confirmed', 'hold'], true);
         <div class="font-medium text-base"><?= te($o['recipient_name']) ?> <?php if ($customer && (int) $customer['is_blocked'] === 1): ?><span class="badge bg-rose-600 text-white">Blocked</span><?php endif; ?></div>
         <div class="num"><a href="tel:<?= e($o['recipient_phone']) ?>"><?= te($o['recipient_phone']) ?></a></div>
         <div class="text-slate-600"><?= te($o['recipient_address']) ?></div>
+        <?php foreach ($calls as $c): [$cl, $cc] = App\Services\AutoCall::describe($c); ?><div class="flex flex-wrap items-center gap-2 text-xs text-slate-500"><span class="badge <?= $cc ?>">Call: <?= te($cl) ?></span><?= bn_date((string) ($c['called_at'] ?? $c['due_at']), true) ?><?= $c['error'] ? ' · ' . te($c['error']) : '' ?></div><?php endforeach; ?>
+        <?php if ($canCall && can('orders.confirm')): ?><form method="post" action="<?= e(url('orders/' . $o['id'] . '/call')) ?>"><?= csrf_field() ?><button class="btn btn-sm" data-confirm="The customer will get an auto call now. Go ahead?">Auto call now</button></form><?php endif; ?>
         <?php if ($customer && $customer['block_reason']): ?><div class="text-rose-700 text-xs">Reason for blocking: <?= te($customer['block_reason']) ?></div><?php endif; ?>
       </div>
     </div>

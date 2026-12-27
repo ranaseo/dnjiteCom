@@ -64,7 +64,7 @@ $all = array_sum($counts);
           <td class="text-slate-600 max-w-64"><div class="line-clamp-2"><?= e($o['recipient_address']) ?></div></td>
           <td class="text-right num"><?= money($o['total']) ?></td>
           <td class="text-right num font-medium"><?= money($o['cod_amount']) ?></td>
-          <td><?= status_badge($o['status']) ?></td>
+          <td><?= status_badge($o['status']) ?><?php if (isset($calls[(int) $o['id']])): [$cl, $cc] = App\Services\AutoCall::describe($calls[(int) $o['id']]); ?><div class="mt-1"><span class="badge <?= $cc ?>" title="অটো কল">কল: <?= e($cl) ?></span></div><?php endif; ?></td>
           <td class="text-xs whitespace-nowrap"><?= $o['courier'] ? e(ucfirst($o['courier'])) . '<div class="text-slate-500 num">' . e($o['consignment_id']) . '</div>' : '<span class="text-slate-400">—</span>' ?></td>
           <td class="text-xs text-slate-500 whitespace-nowrap"><?= bn_date($o['created_at'], true) ?></td>
         </tr>

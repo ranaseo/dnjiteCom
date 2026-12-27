@@ -584,4 +584,28 @@ return [
         ],
         'indexes' => [['business_id,code', true]],
     ],
+    // নতুন অর্ডারে গ্রাহককে নিজে থেকে কল (AutoCall দেখুন)
+    'auto_calls' => [
+        'columns' => [
+            'id' => 'id',
+            'business_id' => 'fk',
+            'order_id' => 'fk|null',
+            'phone' => 'string:20',
+            'kind' => 'string:10|default:auto',
+            'attempt' => 'int|default:1',
+            'tries' => 'int|default:0',
+            'status' => 'string:12|default:queued',
+            'request_id' => 'string:64',
+            'provider_ref' => 'string:40|null',
+            'pressed' => 'string:2|null',
+            'duration' => 'int|default:0',
+            'error' => 'string:255|null',
+            'due_at' => 'datetime|null',
+            'called_at' => 'datetime|null',
+            'checked_at' => 'datetime|null',
+            'finished_at' => 'datetime|null',
+            'created_at' => 'datetime|null',
+        ],
+        'indexes' => [['status,due_at', false], ['business_id,provider_ref', false], ['order_id', false], ['business_id,created_at', false]],
+    ],
 ];

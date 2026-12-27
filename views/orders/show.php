@@ -128,6 +128,8 @@ $editable = in_array($o['status'], ['new', 'confirmed', 'hold'], true);
         <div class="font-medium text-base"><?= e($o['recipient_name']) ?> <?php if ($customer && (int) $customer['is_blocked'] === 1): ?><span class="badge bg-rose-600 text-white">ব্লকড</span><?php endif; ?></div>
         <div class="num"><a href="tel:<?= e($o['recipient_phone']) ?>"><?= e($o['recipient_phone']) ?></a></div>
         <div class="text-slate-600"><?= e($o['recipient_address']) ?></div>
+        <?php foreach ($calls as $c): [$cl, $cc] = App\Services\AutoCall::describe($c); ?><div class="flex flex-wrap items-center gap-2 text-xs text-slate-500"><span class="badge <?= $cc ?>">কল: <?= e($cl) ?></span><?= bn_date((string) ($c['called_at'] ?? $c['due_at']), true) ?><?= $c['error'] ? ' · ' . e($c['error']) : '' ?></div><?php endforeach; ?>
+        <?php if ($canCall && can('orders.confirm')): ?><form method="post" action="<?= e(url('orders/' . $o['id'] . '/call')) ?>"><?= csrf_field() ?><button class="btn btn-sm" data-confirm="গ্রাহকের কাছে এখনই অটো কল যাবে। দেবেন?">অটো কল দিন</button></form><?php endif; ?>
         <?php if ($customer && $customer['block_reason']): ?><div class="text-rose-700 text-xs">ব্লকের কারণ: <?= e($customer['block_reason']) ?></div><?php endif; ?>
       </div>
     </div>

@@ -15,6 +15,7 @@ use App\Core\HttpClient;
 use App\Core\Migrator;
 use App\Core\Request;
 use App\Kernel;
+use App\Services\AutoCall;
 use App\Services\Couriers\StatusMap;
 use App\Services\FraudService;
 use App\Services\OrderParser;
@@ -1334,6 +1335,110 @@ $siteReq('shop.connect', ['status_url' => '']);
 check('সাইট বন্ধ করতে বললে বন্ধ', $siteUrl() === null);
 HttpClient::fake(null);
 actAs($A['uid'], $A['bid']);
+
+section('অটো কল');
+actAs($A['uid'], $A['bid']);
+$ab = $A['bid'];
+$awaj = ['balance' => 120.5, 'voices' => [['id' => 1, 'name' => 'ask', 'status' => 'approved'], ['id' => 2, 'name' => 'thanks', 'status' => 'pending']], 'result' => null, 'order' => 200, 'n' => 500];
+$awajFake = function ($m, $u, $h = [], $b = null) use (&$awaj) {
+    if (!str_contains($u, 'awajdigital')) { return ['status' => 200, 'json' => ['ok' => true]]; }
+    if (($h['Authorization'] ?? '') !== 'Bearer awaj-token-123456') { return ['status' => 401, 'json' => ['success' => false, 'message' => 'Unauthorized']]; }
+    return match (true) {
+        str_ends_with($u, '/balance') => ['json' => ['success' => true, 'balance' => $awaj['balance']]],
+        str_ends_with($u, '/senders') => ['json' => ['success' => true, 'senders' => [['callingNumber' => '8809600000001', 'status' => 'inactive'], ['callingNumber' => '8809600000002', 'status' => 'active']]]],
+        str_ends_with($u, '/voices') => ['json' => ['success' => true, 'voices' => $awaj['voices']]],
+        str_ends_with($u, '/direct-order') => $awaj['order'] === 200 ? ['json' => ['success' => true, 'survey' => ['id' => ++$awaj['n']]]] : ['status' => $awaj['order'], 'json' => ['success' => false, 'message' => 'x']],
+        default => ['json' => ['success' => true, 'isComplete' => $awaj['result'] !== null, 'numbers' => [$awaj['result'] ?? []]]],
+    };
+};
+HttpClient::fake($awajFake);
+$placed = fn() => array_values(array_filter(HttpClient::$sent, fn($x) => str_ends_with($x['url'], '/direct-order')));
+$lastCall = fn() => DB::one('SELECT * FROM auto_calls ORDER BY id DESC LIMIT 1');
+$web = function (string $phone, array $x = []) use ($ab) { $o = sampleOrder($ab, $phone); DB::update('orders', ['source' => 'website'] + $x, ['id' => $o]); AutoCall::onOrderCreated(DB::one('SELECT * FROM orders WHERE id = ?', [$o])); return $o; };
+$st = fn(int $o) => DB::value('SELECT status FROM orders WHERE id = ?', [$o]);
+$ping = function () use ($ab, &$awaj) { return http('POST', '/webhook/autocall/' . DB::value('SELECT webhook_token FROM businesses WHERE id = ?', [$ab]), [], ['Content-Type' => 'application/json'], json_encode(['survey_id' => $awaj['n'], 'results' => [['phone_number' => '01700000000', 'status' => 'answered', 'response' => '1']]])); };
+$rules = ['autocall_scope' => 'web', 'autocall_delay' => '0', 'autocall_from' => '00:00', 'autocall_to' => '23:59', 'autocall_retry' => '1', 'autocall_gap' => '30', 'autocall_apply' => '1', 'autocall_on' => '1'];
+
+$web('01711100001');
+check('সেটআপ না থাকলে কল নেই', DB::value('SELECT COUNT(*) FROM auto_calls') == 0 && str_contains(http('GET', '/auto-call')->body, 'awajdigital.com'));
+http('POST', '/auto-call/connect', ['awaj_api_token' => 'wrong-token-000']);
+check('ভুল টোকেন নেয় না', Settings::get($ab, 'awaj_api_token', '') === '');
+http('POST', '/auto-call/connect', ['awaj_api_token' => 'awaj-token-123456']);
+$pg = http('GET', '/auto-call')->body;
+check('যুক্ত হয়, চালু নম্বর বসে, টোকেন ঢাকা', Settings::get($ab, 'autocall_sender') === '8809600000002' && str_contains($pg, '১২০') && !str_contains($pg, 'awaj-token-123456') && DB::value("SELECT encrypted FROM settings WHERE business_id = ? AND " . DB::ident('key') . " = 'awaj_api_token'", [$ab]) == 1);
+http('POST', '/auto-call/voice/question', ['name' => 'thanks']);
+http('POST', '/auto-call', $rules);
+check('অনুমোদন ছাড়া কণ্ঠে চালু হয় না', !AutoCall::enabled($ab));
+http('POST', '/auto-call/voice/question', ['name' => 'ask']);
+http('POST', '/auto-call', $rules);
+check('সব ঠিক থাকলে চালু', AutoCall::enabled($ab));
+
+HttpClient::fake($awajFake);
+sampleOrder($ab, '01711100002');
+AutoCall::run();
+check('ফোনে নেওয়া অর্ডারে কল যায় না', $placed() === []);
+$o1 = $web('01711100003');
+AutoCall::run();
+$body = $placed()[0]['body'] ?? [];
+check('ওয়েবসাইটের অর্ডারে কল যায়', count($placed()) === 1 && $body['phone_numbers'] === ['01711100003'] && $body['sender'] === '8809600000002' && $body['question_voices'][0]['name'] === 'ask' && array_column($body['dtmf_options'], 'key') === ['1', '2'] && strlen($body['request_id']) >= 16 && strlen($body['request_id']) <= 64);
+AutoCall::run();
+check('একই কল দুবার যায় না', count($placed()) === 1);
+$ping();
+check('webhook-এর কথায় কনফার্ম হয় না, আসল ফল দেখা হয়', $st($o1) === 'new' && $lastCall()['status'] === 'calling');
+$awaj['result'] = ['number' => '01711100003', 'status' => 'answered', 'duration' => 14, 'pressedKeys' => ['5', '1']];
+$ping();
+check('১ চাপলে কনফার্ম', $st($o1) === 'confirmed' && $lastCall()['pressed'] === '1');
+$ping();
+check('ভুল লিংকে webhook নেয় না', http('POST', '/webhook/autocall/' . str_repeat('x', 30), [], [], '{}')->status === 404);
+$o2 = $web('01711100004');
+AutoCall::run();
+$awaj['result'] = ['number' => '01711100004', 'status' => 'answered', 'duration' => 9, 'pressedKeys' => ['2']];
+$ping();
+check('২ চাপলে বাতিল', $st($o2) === 'cancelled');
+$o3 = $web('01711100005');
+AutoCall::run();
+$awaj['result'] = ['number' => '01711100005', 'status' => 'not_answered', 'duration' => null, 'pressedKeys' => []];
+$ping();
+$c = $lastCall();
+check('না ধরলে ৩০ মিনিট পরে আবার', $c['status'] === 'queued' && (int) $c['attempt'] === 2 && abs(strtotime($c['due_at']) - time() - 1800) < 100 && $st($o3) === 'new');
+DB::update('auto_calls', ['due_at' => now()], ['id' => $c['id']]);
+AutoCall::run();
+$ping();
+check('ঠিক করা সংখ্যার বেশি নয়', (int) DB::value('SELECT COUNT(*) FROM auto_calls WHERE order_id = ?', [$o3]) === 2 && $lastCall()['status'] === 'no_answer');
+check('তালিকায় আর অর্ডারে ফল দেখা যায়', str_contains(http('GET', '/orders')->body, 'ধরেননি') && str_contains(http('GET', "/orders/$o3")->body, "orders/$o3/call"));
+$o4 = $web('01711100006');
+OrderService::changeStatus(DB::one('SELECT * FROM orders WHERE id = ?', [$o4]), 'confirmed');
+$n = count($placed());
+AutoCall::run();
+check('হাতে কনফার্ম হয়ে গেলে কল যায় না', count($placed()) === $n && $lastCall()['status'] === 'skipped');
+$o5 = $web('01711100007', ['adv_status' => 'pending', 'adv_amount' => 100]);
+AutoCall::run();
+$awaj['result'] = ['number' => '01711100007', 'status' => 'answered', 'duration' => 9, 'pressedKeys' => ['1']];
+$ping();
+check('অগ্রিম যাচাই বাকি থাকলে নিজে কনফার্ম নয়', $st($o5) === 'new' && $lastCall()['pressed'] === '1');
+$awaj['order'] = 503;
+$web('01711100008');
+AutoCall::run();
+$c = $lastCall();
+check('সাময়িক সমস্যায় একই আইডিতে আবার', $c['status'] === 'queued' && strtotime($c['due_at']) > time() + 200);
+$awaj['order'] = 402;
+DB::update('auto_calls', ['due_at' => now()], ['id' => $c['id']]);
+AutoCall::run();
+check('ব্যালেন্স না থাকলে জানায়', $lastCall()['status'] === 'failed' && str_contains($lastCall()['error'], 'ব্যালেন্স') && $lastCall()['request_id'] === $c['request_id']);
+$awaj['order'] = 200;
+Settings::set($ab, 'autocall_from', '10:00');
+Settings::set($ab, 'autocall_to', '20:00');
+check('রাতের অর্ডারে পরদিন সকালে', AutoCall::slot($ab, strtotime('2026-12-28 22:15')) === strtotime('2026-12-29 10:00') && AutoCall::slot($ab, strtotime('2026-12-28 03:00')) === strtotime('2026-12-28 10:00') && AutoCall::slot($ab, strtotime('2026-12-28 15:00')) === strtotime('2026-12-28 15:00'));
+$awaj['result'] = null;
+http('POST', '/auto-call/test', ['phone' => '01711100009']);
+check('টেস্ট কল যেকোনো সময় যায়', $lastCall()['kind'] === 'test' && $lastCall()['status'] === 'calling');
+http('POST', "/orders/$o3/call");
+check('অর্ডার থেকে হাতে কল', $lastCall()['kind'] === 'manual' && (int) $lastCall()['order_id'] === $o3);
+actAs($B['uid'] ?? $A['uid'], $B['bid'] ?? $A['bid']);
+if (isset($B['bid'])) { $n = count($placed()); http('POST', "/orders/$o3/call"); check('অন্য দোকানের অর্ডারে কল দেওয়া যায় না', count($placed()) === $n); }
+actAs($A['uid'], $A['bid']);
+Settings::set($ab, 'autocall_on', '0');
+HttpClient::fake(null);
 
 section('ফোনে অ্যাপের মতো');
 actAs($A['uid'], $A['bid']);
