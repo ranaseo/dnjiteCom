@@ -1159,6 +1159,10 @@ return [
         'এইমাত্র কল করেছেন' => 'You called just now',
         'এইমাত্র WhatsApp করেছেন' => 'You opened WhatsApp just now',
         'নাম লেখেননি' => 'No name given',
+        'হোম' => 'Home',
+        'নতুন' => 'New',
+        'অসম্পূর্ণ' => 'Unfinished',
+        'দ্রুত মেনু' => 'Quick menu',
     ],
     'app' => [
         'অনেকবার চেষ্টা হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন।' => 'Too many attempts. Try again in 15 minutes.',

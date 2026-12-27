@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title ?? 'DNJ IT eCom') ?></title>
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
+<?php include BASE_PATH . '/views/layouts/_app_head.php'; ?>
 </head>
 <body class="min-h-screen bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-900">
 <div class="min-h-screen grid lg:grid-cols-2">

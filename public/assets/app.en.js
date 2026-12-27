@@ -11,6 +11,7 @@
   // মোবাইলে সাইডবার
   const sidebar = $('#sidebar'), backdrop = $('#backdrop');
   const toggle = (open) => { sidebar?.classList.toggle('-translate-x-full', !open); backdrop?.classList.toggle('hidden', !open); };
+  document.querySelector('[data-menu]')?.addEventListener('click', () => toggle(true));
   $('#menuBtn')?.addEventListener('click', () => toggle(sidebar.classList.contains('-translate-x-full')));
   backdrop?.addEventListener('click', () => toggle(false));
 

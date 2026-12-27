@@ -46,10 +46,11 @@ if ($reviewer) {
 <html lang="bn">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
 <title><?= e($title ?? 'প্যানেল') ?> · <?= e($biz['name'] ?? 'DNJ IT eCom') ?></title>
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
+<?php include BASE_PATH . '/views/layouts/_app_head.php'; ?>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23047857'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'>D</text></svg>">
 </head>
 <body class="min-h-screen">
@@ -105,7 +106,7 @@ if ($reviewer) {
       </div>
     </header>
 
-    <main class="flex-1 p-4 lg:p-6 space-y-4">
+    <main class="flex-1 p-4 <?= $reviewer ? '' : 'pb-24' ?> lg:p-6 space-y-4">
       <?php if (in_array($planState['status'], ['grace', 'expired'], true) || ($planState['status'] !== 'free' && $planState['days'] !== null && $planState['days'] <= 5)): $over = $planState['days'] <= 0; ?>
         <div class="no-print rounded-lg px-4 py-3 text-sm border flex flex-wrap items-center gap-x-3 gap-y-2 <?= $over ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-amber-50 border-amber-200 text-amber-900' ?>" role="status">
           <span><?php if ($over): ?>প্ল্যানের মেয়াদ শেষ হয়েছে।<?php else: ?>প্ল্যানের মেয়াদ আর <?= bn($planState['days']) ?> দিন।<?php endif; ?></span>
@@ -119,6 +120,25 @@ if ($reviewer) {
     </main>
   </div>
 </div>
+<?php if (!$reviewer): // ফোনে বুড়ো আঙুলের নাগালে রোজকার কাজ ?>
+<nav class="no-print lg:hidden fixed inset-x-0 bottom-0 z-20 bg-white border-t border-slate-200 flex pb-[env(safe-area-inset-bottom)]" aria-label="দ্রুত মেনু">
+  <?php $now = request_path(); foreach ([
+      ['/', 'হোম', $nav[0][2], null, 0],
+      ['/orders', 'অর্ডার', $nav[1][2], 'orders.view', $newCount],
+      ['/orders/create', 'নতুন', $nav[2][2], 'orders.edit', 0],
+      ['/incomplete-orders', 'অসম্পূর্ণ', $nav[4][2], $nav[4][3], $incompleteCount],
+  ] as [$bh, $bl, $bi, $bp, $bn]): if ($bp !== null && !can($bp)) continue; $bon = $now === $bh; ?>
+  <a href="<?= e(url($bh)) ?>" class="relative flex-1 min-w-0 flex flex-col items-center gap-0.5 py-2 text-xs <?= $bon ? 'text-emerald-800 font-semibold' : 'text-slate-600' ?>" <?= $bon ? 'aria-current="page"' : '' ?>>
+    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="<?= $bi ?>"/></svg>
+    <span><?= e($bl) ?></span>
+    <?php if ($bn): ?><span class="absolute top-1 left-1/2 ml-1.5 badge bg-emerald-700 text-white"><?= bn($bn) ?></span><?php endif; ?>
+  </a>
+  <?php endforeach; ?>
+  <button type="button" data-menu class="flex-1 min-w-0 flex flex-col items-center gap-0.5 py-2 text-xs text-slate-600 cursor-pointer">
+    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>মেনু</span>
+  </button>
+</nav>
+<?php endif; ?>
 <script src="<?= e(asset(App\Services\Lang::isEnglish() ? 'app.en.js' : 'app.js')) ?>"></script>
 </body>
 </html>

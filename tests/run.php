@@ -1321,6 +1321,15 @@ check('সাইট বন্ধ করতে বললে বন্ধ', $siteU
 HttpClient::fake(null);
 actAs($A['uid'], $A['bid']);
 
+section('ফোনে অ্যাপের মতো');
+actAs($A['uid'], $A['bid']);
+$pg = http('GET', '/orders')->body;
+$mf = json_decode((string) file_get_contents(BASE_PATH . '/public/assets/app/app.webmanifest'), true);
+check('হোম স্ক্রিনে যোগ করা যায়, আইকনগুলো আছে', str_contains($pg, 'rel="manifest"') && $mf['display'] === 'standalone' && !array_filter($mf['icons'], fn($i) => !is_file(BASE_PATH . '/public' . $i['src'])));
+check('নিচের মেনু আছে, স্টোরের পাতায় নেই', str_contains($pg, 'data-menu') && !str_contains(http('GET', "/$aslug", [], $sh)->body, 'app.webmanifest'));
+Auth::logout();
+check('লগইন পাতা থেকেও যোগ করা যায়', str_contains(http('GET', '/login')->body, 'rel="manifest"') && str_contains(http('GET', '/')->body, 'rel="manifest"'));
+
 section('ভাষা: বাংলা | English');
 $lb = new App\Services\LangBuilder();
 $stale = $lb->sync(false);

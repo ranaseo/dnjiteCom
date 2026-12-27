@@ -39,7 +39,7 @@ $history = [
 <meta property="og:url" content="<?= e(url('/')) ?>">
 <meta property="og:image" content="<?= e(asset('home/og.png')) ?>">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0a5a3c">
+<?php include BASE_PATH . '/views/layouts/_app_head.php'; ?>
 <link rel="icon" href="<?= e(asset('home/icon.png')) ?>">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= e(url('assets/fonts/anek-bangla-bengali-800-normal.woff2')) ?>">
 <link rel="stylesheet" href="<?= e(asset('home.css')) ?>">
