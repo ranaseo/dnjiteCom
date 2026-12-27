@@ -22,6 +22,7 @@
 <h2>How we use the data</h2>
 <ul>
   <li>To show the seller their orders and create draft orders from Messenger conversations.</li>
+  <li>To show the seller a checkout that was started but not finished (phone number, name, address and chosen products), so the seller can offer help by call or message.</li>
   <li>To book deliveries with the seller’s courier and track them.</li>
   <li>To show delivery success ratios that help sellers avoid fake orders.</li>
   <li>To send the seller notifications they enable (for example Telegram alerts).</li>

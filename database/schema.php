@@ -374,6 +374,13 @@ return [
             'name' => 'string:150|null',
             'address' => 'text|null',
             'items' => 'text|null',
+            // সাইজ, রঙ, নোট — চেকআউটের বাড়তি ঘর থেকে
+            'details' => 'string:500|null',
+            // কে কখন কল/WhatsApp করেছে, যাতে দুজন একই গ্রাহককে না ধরে
+            'contacted_at' => 'datetime|null',
+            'contacted_by' => 'fk|null',
+            'contact_how' => 'string:10|null',
+            'contacts' => 'int|default:0',
             'total' => 'money|default:0',
             'page_url' => 'string:255|null',
             'status' => 'string:12|default:open',

@@ -8,7 +8,7 @@ $myBusinesses = Auth::businesses();
 $newCount = (int) DB::value("SELECT COUNT(*) FROM orders WHERE business_id = ? AND status = 'new'", [$biz['id']]);
 $confirmedCount = (int) DB::value("SELECT COUNT(*) FROM orders WHERE business_id = ? AND status = 'confirmed'", [$biz['id']]);
 $messengerCount = (int) DB::value("SELECT COUNT(*) FROM messenger_drafts WHERE business_id = ? AND status = 'pending'", [$biz['id']]);
-$incompleteCount = (int) DB::value("SELECT COUNT(*) FROM incomplete_orders WHERE business_id = ? AND status = 'open'", [$biz['id']]);
+$incompleteCount = App\Services\IncompleteService::waiting((int) $biz['id']);
 $returnCount = (int) DB::value("SELECT COUNT(*) FROM returns WHERE business_id = ? AND status = 'pending'", [$biz['id']]);
 $nav = [
     ['/', 'ড্যাশবোর্ড', 'M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10', null],

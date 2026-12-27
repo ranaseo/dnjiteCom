@@ -17,6 +17,14 @@ final class CollectController
     // ব্রাউজার sendBeacon দিয়ে text/plain পাঠায় — preflight লাগে না, শুধু Origin অনুমতি
     private const CORS = ['Access-Control-Allow-Origin' => '*'];
 
+    /** ওয়েবসাইটে বসানো স্ক্রিপ্ট ফাইল: /collect/<key>.js */
+    public function script(Request $req, string $file): Response
+    {
+        $key = preg_match('/^([A-Za-z0-9_-]{8,80})\.js$/', $file, $m) ? $m[1] : '';
+        $ok = $key !== '' && DB::value("SELECT id FROM integrations WHERE public_key = ? AND type = 'woocommerce' AND is_active = 1", [$key]);
+        return new Response($ok ? IncompleteService::script($key) : '/* off */', 200, self::CORS + ['Content-Type' => 'application/javascript; charset=UTF-8', 'Cache-Control' => 'public, max-age=3600']);
+    }
+
     public function checkout(Request $req, string $key): Response
     {
         $int = DB::one("SELECT * FROM integrations WHERE public_key = ? AND type IN ('woocommerce', 'store') AND is_active = 1", [$key]);

@@ -35,6 +35,19 @@
     setTimeout(() => { btn.textContent = old; }, 2000);
   });
 
+  // অসম্পূর্ণ অর্ডার: কল/WhatsApp চাপলে মনে রাখি, লিংক নিজের মতো খোলে
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-contact]');
+    if (!a) return;
+    const fd = new FormData();
+    fd.append('_token', csrf());
+    fd.append('how', a.dataset.how);
+    fetch(a.dataset.contact, { method: 'POST', body: fd, keepalive: true, headers: { Accept: 'application/json' } }).then((r) => r.json()).then((j) => {
+      const m = a.closest('[data-row]')?.querySelector('[data-contacted]');
+      if (j.ok && m) { m.textContent = a.dataset.how === 'call' ? 'You called just now' : 'You opened WhatsApp just now'; m.classList.remove('hidden'); }
+    }).catch(() => {});
+  });
+
   // নিশ্চিত করার প্রশ্ন
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-confirm]');

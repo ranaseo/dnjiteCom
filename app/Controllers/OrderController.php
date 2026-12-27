@@ -86,6 +86,7 @@ final class OrderController
             $rows = [];
             foreach ($p['items'] as $i) {
                 $pid = !empty($i['sku']) ? DB::value('SELECT id FROM products WHERE business_id = ? AND sku = ?', [bid(), $i['sku']]) : null;
+                $pid = $pid ?: (!empty($i['pid']) ? DB::value('SELECT id FROM products WHERE business_id = ? AND id = ?', [bid(), (int) $i['pid']]) : null);
                 $rows[] = ['product_id' => $pid ?: '', 'name' => $i['name'], 'qty' => $i['qty'], 'price' => $i['qty'] > 0 ? round($i['price'] / $i['qty'], 2) : $i['price']];
             }
             $_SESSION['_old'] = [

@@ -299,13 +299,22 @@
       var ph = val('phone').replace(/\D/g, '');
       if (!endpoint || ph.length < 11) return;
       var addr = [val('address'), val('thana'), val('district')].filter(Boolean).join(', ');
-      var d = { session: sid, phone: ph, name: val('name'), address: addr, items: lines.map(function (l) { return { name: l.name, qty: l.qty, price: l.price }; }), total: subtotal - off() + (delivery(area()) || 0), url: location.href };
+      // সাইজ, রঙ, নোট: চেকআউটের বাড়তি ঘরগুলো
+      var details = [];
+      form.querySelectorAll('[name="note"],[name^="f"]').forEach(function (el) {
+        if (!/^(note|f\d)$/.test(el.name) || !el.value.trim()) return;
+        var lb = form.querySelector('label[for="' + el.id + '"]');
+        details.push({ label: lb ? lb.textContent.replace(/\s*(\*|\(ঐচ্ছিক\))\s*$/, '').trim() : '', value: el.value.trim() });
+      });
+      // price = পুরো লাইনের দাম (WooCommerce-এর মতোই)
+      var d = { session: sid, phone: ph, name: val('name'), address: addr, details: details, items: lines.map(function (l) { return { pid: l.id, name: l.name, qty: l.qty, price: Math.round(l.price * l.qty * 100) / 100 }; }), total: subtotal - off() + (delivery(area()) || 0), url: location.href };
       var j = JSON.stringify(d);
       if (j === last) return; last = j;
       if (navigator.sendBeacon) navigator.sendBeacon(endpoint, new Blob([j], { type: 'text/plain' }));
       else fetch(endpoint, { method: 'POST', body: j, keepalive: true, mode: 'no-cors' });
     }
     form.addEventListener('input', function () { clearTimeout(t); t = setTimeout(send, 1500); });
+    form.addEventListener('change', function () { clearTimeout(t); t = setTimeout(send, 1500); });
     window.addEventListener('pagehide', function () { if (!submit.disabled) send(); });
   }
 

@@ -152,6 +152,12 @@ function money(mixed $amount, bool $withSymbol = true): string
     return ($neg ? '−' : '') . ($withSymbol ? '৳' : '') . bn($s);
 }
 
+/** গ্রাহকের কাছে যাওয়া বাংলা লেখার সংখ্যা: প্যানেল ইংরেজিতে থাকলেও বাংলা অঙ্ক */
+function bn_always(int|float|string $v): string
+{
+    return strtr((string) $v, ['0' => '০', '1' => '১', '2' => '২', '3' => '৩', '4' => '৪', '5' => '৫', '6' => '৬', '7' => '৭', '8' => '৮', '9' => '৯']);
+}
+
 function bn_date(?string $datetime, bool $withTime = false): string
 {
     if (!$datetime) {

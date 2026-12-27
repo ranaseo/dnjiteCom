@@ -39,6 +39,7 @@ $r->get('/terms', [App\Controllers\LegalController::class, 'terms']);
 $r->get('/data-deletion', [App\Controllers\LegalController::class, 'dataDeletion']);
 // ওয়েবসাইটের ব্রাউজার থেকে অসম্পূর্ণ চেকআউট (প্রকাশ্য কী দিয়ে, শুধু তালিকায় লেখে)
 $r->post('/collect/{key}', [CollectController::class, 'checkout']);
+$r->get('/collect/{file}', [CollectController::class, 'script']);
 
 $r->group(['csrf'], function ($r) {
     // লগইন থাকলে ড্যাশবোর্ড, নইলে হোমপেজ
@@ -69,6 +70,8 @@ $r->group(['auth', 'csrf'], function ($r) {
     $r->post('/orders/{id}/advance', [OrderController::class, 'advance'], ['perm:orders.confirm']);
     $r->get('/incomplete-orders', [IncompleteController::class, 'index'], ['perm:orders.edit']);
     $r->post('/incomplete-orders/{id}/convert', [IncompleteController::class, 'convert'], ['perm:orders.edit']);
+    $r->post('/incomplete-orders/{id}/contact', [IncompleteController::class, 'contact'], ['perm:orders.edit']);
+    $r->post('/incomplete-orders/settings', [IncompleteController::class, 'settings'], ['perm:settings.manage']);
     $r->post('/incomplete-orders/{id}/dismiss', [IncompleteController::class, 'dismiss'], ['perm:orders.edit']);
     $r->get('/returns', [ReturnController::class, 'index'], ['perm:orders.view']);
     $r->post('/returns/{id}/receive', [ReturnController::class, 'receive'], ['perm:products.manage']);
