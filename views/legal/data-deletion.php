@@ -1,5 +1,5 @@
 <h1>User Data Deletion</h1>
-<p class="text-sm text-slate-500">Last updated: 26 December 2026</p>
+<p class="text-sm text-slate-500">Last updated: 28 December 2026</p>
 
 <p>You can ask DNJ IT eCom to delete data we hold about you, including data received through Facebook Messenger.</p>
 
@@ -7,7 +7,8 @@
 <ul>
   <li>Send an email to <a href="mailto:dnjshopbd@gmail.com?subject=Data%20deletion%20request">dnjshopbd@gmail.com</a> with the subject <strong>“Data deletion request”</strong>.</li>
   <li>Include the name of the Facebook Page you messaged and your Facebook profile name or phone number, so we can find your data.</li>
-  <li>We will delete your Messenger messages and any draft orders made from them within 30 days, and reply to confirm.</li>
+  <li>If you messaged a shop on WhatsApp, include the shop’s name and the phone number you wrote from.</li>
+  <li>We will delete your Messenger and WhatsApp messages and any draft orders made from them within 30 days, and reply to confirm.</li>
 </ul>
 <p>Completed orders may need to be kept by the seller for accounting and delivery records. In that case we will tell you what was kept and why.</p>
 

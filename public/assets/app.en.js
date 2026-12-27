@@ -389,4 +389,61 @@
       catch (err) { status.textContent = '✗ ' + err.message; smsBtn.disabled = false; }
     });
   }
+
+  // WhatsApp ইনবক্স
+  const inbox = $('[data-inbox]');
+  if (inbox) {
+    const list = inbox.querySelector('[data-inbox-list]'), msgs = inbox.querySelector('[data-inbox-msgs]'), form = inbox.querySelector('[data-inbox-send]'), chat = Number(inbox.dataset.chat);
+    const bottom = () => { if (msgs) msgs.scrollTop = msgs.scrollHeight; };
+    const near = () => msgs && msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 120;
+    const apply = (j) => {
+      if (!msgs) return;
+      const stick = near();
+      const tmp = document.createElement('div');
+      tmp.innerHTML = j.html || '';
+      [...tmp.children].forEach((el) => { if (!msgs.querySelector('[data-mid="' + el.dataset.mid + '"]')) msgs.append(el); });
+      Object.entries(j.ticks || {}).forEach(([id, h]) => { const t = msgs.querySelector('[data-mid="' + id + '"] [data-tick]'); if (t && t.innerHTML !== h) t.innerHTML = h; });
+      msgs.dataset.last = Math.max(Number(msgs.dataset.last), j.last || 0);
+      form.classList.toggle('hidden', !j.canReply);
+      inbox.querySelector('[data-inbox-closed]').classList.toggle('hidden', j.canReply);
+      if (stick) bottom();
+    };
+    bottom();
+    msgs?.querySelectorAll('img').forEach((i) => i.addEventListener('load', () => near() && bottom()));
+    let busy = false;
+    const poll = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        const u = new URL(inbox.dataset.poll, location.href);
+        if (chat) { u.searchParams.set('chat', chat); u.searchParams.set('after', msgs.dataset.last); }
+        const r = await fetch(u, { headers: { Accept: 'application/json' } });
+        const j = r.ok ? await r.json() : null;
+        if (j?.ok) { list.innerHTML = j.list; if (chat) apply(j); }
+      } catch (e) { /* পরের বার আবার */ } finally { busy = false; }
+    };
+    setInterval(poll, 12000);
+    document.addEventListener('visibilitychange', poll);
+    if (form) {
+      const ta = form.elements.text, file = form.elements.image, status = form.querySelector('[data-inbox-status]'), btn = form.querySelector('button:not([type=button])');
+      const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 160) + 'px'; };
+      ta.addEventListener('input', grow);
+      form.querySelectorAll('[data-ready]').forEach((b) => b.addEventListener('click', () => { ta.value = b.dataset.ready; grow(); ta.focus(); }));
+      file.addEventListener('change', () => { status.textContent = file.files[0] ? 'Photo: ' + file.files[0].name : ''; });
+      ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !window.matchMedia('(pointer: coarse)').matches) { e.preventDefault(); form.requestSubmit(); } });
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (btn.disabled || (!ta.value.trim() && !file.files[0])) return;
+        btn.disabled = true; status.textContent = 'Sending…';
+        try {
+          const fd = new FormData(form);
+          fd.append('after', msgs.dataset.last);
+          const r = await fetch(form.action, { method: 'POST', body: fd, headers: { Accept: 'application/json', 'X-CSRF-Token': csrf() } });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok || !j.ok) throw new Error(j.error || j.message || 'Message not sent, try again');
+          apply(j); bottom(); ta.value = ''; file.value = ''; status.textContent = ''; grow();
+        } catch (err) { status.textContent = '✗ ' + err.message; } finally { btn.disabled = false; ta.focus(); }
+      });
+    }
+  }
 })();

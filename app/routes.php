@@ -34,6 +34,8 @@ $r->post('/webhook/woocommerce/{token}', [WebhookController::class, 'woocommerce
 $r->post('/webhook/autocall/{token}', [App\Controllers\AutoCallController::class, 'webhook']);
 $r->get('/webhook/messenger/{token}', [App\Controllers\MessengerController::class, 'verify']);
 $r->post('/webhook/messenger/{token}', [App\Controllers\MessengerController::class, 'receive']);
+$r->get('/webhook/whatsapp/{token}', [App\Controllers\InboxController::class, 'verify']);
+$r->post('/webhook/whatsapp/{token}', [App\Controllers\InboxController::class, 'receive']);
 // প্রকাশ্য আইনি পাতা (Meta অ্যাপের জন্য দরকার)
 $r->get('/privacy', [App\Controllers\LegalController::class, 'privacy']);
 $r->get('/terms', [App\Controllers\LegalController::class, 'terms']);
@@ -172,6 +174,14 @@ $r->group(['auth', 'csrf'], function ($r) {
     $r->post('/store/coupons/{id}/delete', [App\Controllers\CouponController::class, 'delete'], ['perm:settings.manage']);
 
     // সেটিংস ও টিম
+    $r->get('/inbox', [App\Controllers\InboxController::class, 'index'], ['perm:orders.edit']);
+    $r->get('/inbox/poll', [App\Controllers\InboxController::class, 'poll'], ['perm:orders.edit']);
+    $r->get('/inbox/setup', [App\Controllers\InboxController::class, 'setup'], ['perm:settings.manage']);
+    $r->post('/inbox/setup', [App\Controllers\InboxController::class, 'connect'], ['perm:settings.manage']);
+    $r->get('/inbox/media/{id}', [App\Controllers\InboxController::class, 'media'], ['perm:orders.edit']);
+    $r->get('/inbox/{id}', [App\Controllers\InboxController::class, 'thread'], ['perm:orders.edit']);
+    $r->post('/inbox/{id}/send', [App\Controllers\InboxController::class, 'send'], ['perm:orders.edit']);
+    $r->post('/inbox/{id}/order', [App\Controllers\InboxController::class, 'order'], ['perm:orders.edit']);
     $r->get('/auto-call', [App\Controllers\AutoCallController::class, 'index'], ['perm:settings.manage']);
     $r->post('/auto-call', [App\Controllers\AutoCallController::class, 'save'], ['perm:settings.manage']);
     $r->post('/auto-call/connect', [App\Controllers\AutoCallController::class, 'connect'], ['perm:settings.manage']);

@@ -1,5 +1,5 @@
 <h1>Privacy Policy</h1>
-<p class="text-sm text-slate-500">Last updated: 26 December 2026</p>
+<p class="text-sm text-slate-500">Last updated: 28 December 2026</p>
 
 <p>DNJ IT eCom (“we”, “the service”), operated by DNJ IT, Bangladesh, is an order-management panel for online sellers. It is available at <a href="https://app.dnjit.com">app.dnjit.com</a>. This policy explains what data the service handles, why, and how it can be deleted.</p>
 
@@ -14,6 +14,7 @@
 <ul>
   <li><strong>Seller account data:</strong> name, phone number, email address, a password (stored only as a hash) and business settings.</li>
   <li><strong>Order data:</strong> customer name, phone number, delivery address, ordered products, amounts, payment and delivery status.</li>
+  <li><strong>WhatsApp data:</strong> when a seller connects their own WhatsApp Business number, we receive messages sent to that number. This includes the sender’s phone number or WhatsApp user ID, profile name, message content and time. We use them only to show the conversation to the seller, let the seller reply and prepare orders.</li>
   <li><strong>Facebook Messenger data:</strong> when a seller connects their own Facebook Page, we receive messages sent to that Page. This includes the sender’s Page-scoped ID, message text, message time and the public profile name. We use them only to prepare a draft order for the seller (name, phone, address and product mentioned in the conversation).</li>
   <li><strong>Courier data:</strong> consignment IDs, delivery status and delivery history, received from couriers the seller connects (for example Steadfast and Pathao).</li>
   <li><strong>Technical data:</strong> IP address and browser information in server logs, used for security and debugging.</li>
@@ -28,7 +29,7 @@
   <li>To send the seller notifications they enable (for example Telegram alerts).</li>
   <li>To keep the service secure and working.</li>
 </ul>
-<p>We do <strong>not</strong> sell personal data. We do not use Messenger data for advertising. We do not send any messages to customers on the seller’s behalf unless the seller does so themselves.</p>
+<p>We do <strong>not</strong> sell personal data. We do not use Messenger or WhatsApp data for advertising. We do not send any messages to customers on the seller’s behalf unless the seller does so themselves.</p>
 
 <h2>Sharing</h2>
 <p>Data is shared only as needed to run the service:</p>

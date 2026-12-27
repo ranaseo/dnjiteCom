@@ -1472,6 +1472,95 @@ check('লেখা বদলানো যায়', str_contains(rawurldecode(
 http('POST', '/settings/messages', ['msg_tpl_confirm' => '']);
 check('খালি করলে আগেরটা ফেরে', str_contains(rawurldecode($mm()['wa']), 'অর্ডার পেয়েছি'));
 
+section('WhatsApp ইনবক্স');
+actAs($A['uid'], $A['bid']);
+$wb = $A['bid'];
+foreach (['wa_token', 'wa_app_secret', 'messenger_app_secret'] as $k) { Settings::set($wb, $k, null); }
+$wtok = 'EAAW' . str_repeat('k', 60); $wsec = str_repeat('cd34', 8);
+$wg = ['live' => false, 'send' => 200, 'n' => 0, 'mime' => 'image/jpeg', 'url' => 'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1'];
+HttpClient::fake(function ($m, $u, $h = [], $b = null) use (&$wg, $wtok) {
+    if (($h['Authorization'] ?? '') !== "Bearer $wtok") { return ['status' => 401, 'json' => ['error' => ['code' => 190, 'message' => 'bad token']]]; }
+    return match (true) {
+        str_contains($u, '/phone_numbers') => ['json' => ['data' => [['id' => '5550001', 'display_phone_number' => '+880 1750-000001', 'verified_name' => 'DNJ', 'platform_type' => $wg['live'] ? 'CLOUD_API' : 'NOT_APPLICABLE']]]],
+        str_ends_with($u, '/register') => ($b['pin'] ?? '') === '123456' ? ['json' => ['success' => true]] : ['status' => 400, 'json' => ['error' => ['code' => 133005]]],
+        str_contains($u, '/subscribed_apps') => ['json' => ['success' => true]],
+        str_ends_with($u, '/5550001/media') => ['json' => ['id' => 'MEDIAUP']],
+        str_ends_with($u, '/5550001/messages') => ($b['status'] ?? '') === 'read' ? ['json' => ['success' => true]] : ($wg['send'] === 200 ? ['json' => ['messages' => [['id' => 'wamid.OUT' . ++$wg['n']]]]] : ['status' => 400, 'json' => ['error' => ['code' => $wg['send'], 'message' => 'x']]]),
+        str_starts_with($u, 'https://lookaside') => ['body' => 'BINARY'],
+        default => ['json' => ['url' => $wg['url'], 'mime_type' => $wg['mime'], 'file_size' => 6]],
+    };
+});
+check('যুক্ত না থাকলে পথ দেখায়', str_contains(http('GET', '/inbox')->body, 'inbox/setup') && http('GET', '/inbox/setup')->status === 200);
+$cin = ['wa_waba_id' => '9990001112', 'wa_token' => $wtok, 'wa_app_secret' => $wsec];
+http('POST', '/inbox/setup', $cin);
+check('নতুন নম্বরে PIN ছাড়া চালু হয় না', !App\Services\WhatsApp::connected($wb));
+http('POST', '/inbox/setup', $cin + ['pin' => '000000']);
+check('ভুল PIN-এ চালু হয় না', !App\Services\WhatsApp::connected($wb));
+HttpClient::$sent = [];
+http('POST', '/inbox/setup', ['pin' => '123456'] + $cin);
+$ov = array_values(array_filter(HttpClient::$sent, fn($x) => is_array($x['body']) && isset($x['body']['override_callback_uri'])));
+check('PIN দিলে যুক্ত, মেসেজ এই দোকানের ঠিকানায়', App\Services\WhatsApp::connected($wb) && str_contains($ov[0]['body']['override_callback_uri'] ?? '', '/webhook/whatsapp/') && Settings::get($wb, 'wa_phone_id') === '5550001');
+check('টোকেন আর সিক্রেট এনক্রিপ্ট, পাতায় ঢাকা, PIN জমা হয় না', (int) DB::value("SELECT COUNT(*) FROM settings WHERE business_id = ? AND " . DB::ident('key') . " IN ('wa_token','wa_app_secret') AND encrypted = 1", [$wb]) === 2 && !str_contains(http('GET', '/inbox/setup')->body, $wtok) && !DB::value("SELECT id FROM settings WHERE value = '123456'"));
+$whook = '/webhook/whatsapp/' . DB::value('SELECT webhook_token FROM businesses WHERE id = ?', [$wb]);
+check('Meta-র যাচাই', http('GET', $whook . '?hub_mode=subscribe&hub_verify_token=' . App\Services\Messenger::verifyToken($wb) . '&hub_challenge=W9')->body === 'W9' && http('GET', $whook . '?hub_mode=subscribe&hub_verify_token=no&hub_challenge=W9')->status === 403);
+$wev = function (array $value, ?string $sec = null, string $pid = '5550001') use ($whook, $wsec) {
+    $raw = json_encode(['object' => 'whatsapp_business_account', 'entry' => [['id' => '9990001112', 'changes' => [['field' => 'messages', 'value' => ['messaging_product' => 'whatsapp', 'metadata' => ['phone_number_id' => $pid]] + $value]]]]], JSON_UNESCAPED_UNICODE);
+    return http('POST', $whook, [], ['Content-Type' => 'application/json', 'X-Hub-Signature-256' => 'sha256=' . hash_hmac('sha256', $raw, $sec ?? $wsec)], $raw);
+};
+$wmsg = fn(string $id, array $m, string $from = '8801711300001') => ['contacts' => [['profile' => ['name' => 'রিনা'], 'wa_id' => $from]], 'messages' => [['id' => $id, 'from' => $from, 'timestamp' => (string) time()] + $m]];
+$txt = fn(string $t) => ['type' => 'text', 'text' => ['body' => $t]];
+check('ভুল সইয়ে নেয় না', $wev($wmsg('w0', $txt('x')), 'wrong')->status === 403 && (int) DB::value('SELECT COUNT(*) FROM wa_messages') === 0);
+$wev($wmsg('w1', $txt("নাম: রিনা বেগম\n01711300001\nঠিকানা: বাসা ৫, রোড ২, ধানমন্ডি, ঢাকা")));
+$wev($wmsg('w1', $txt('আবার')));
+$wev($wmsg('w9', $txt('অন্য নম্বর')), null, '777');
+$wc = DB::one('SELECT * FROM wa_chats WHERE business_id = ?', [$wb]);
+check('মেসেজ একবারই ঢোকে, নাম আর নম্বরসহ', (int) DB::value('SELECT COUNT(*) FROM wa_messages') === 1 && $wc['name'] === 'রিনা' && $wc['phone'] === '01711300001' && (int) $wc['unread'] === 1);
+$wev($wmsg('w2', $txt('<script>alert(1)</script> https://a.com/x"onclick="y')));
+check('মেনুতে না পড়া সংখ্যা', App\Services\WhatsApp::unread($wb) === 1 && str_contains(http('GET', '/')->body, 'WhatsApp ইনবক্স'));
+HttpClient::$sent = [];
+$tp = http('GET', '/inbox/' . $wc['id'])->body;
+check('চ্যাট খোলে, গ্রাহকের লেখা নিরাপদ, পড়া হয়েছে যায়', str_contains($tp, 'রিনা বেগম') && !str_contains($tp, '<script>alert(1)') && !str_contains($tp, 'x"onclick') && App\Services\WhatsApp::unread($wb) === 0 && (HttpClient::$sent[0]['body']['message_id'] ?? '') === 'w2');
+$wj = fn(string $p, array $d = [], ?int $id = null) => http('POST', '/inbox/' . ($id ?? $wc['id']) . $p, $d, ['Accept' => 'application/json']);
+$r = $wj('/send', ['text' => 'জি, আছে', 'after' => '0']);
+$wb1 = end(HttpClient::$sent)['body'];
+check('উত্তর যায়', $r->status === 200 && $wb1['to'] === '8801711300001' && $wb1['text']['body'] === 'জি, আছে' && str_contains((string) json_decode($r->body, true)['html'], 'জি, আছে'));
+$wev(['statuses' => [['id' => 'wamid.OUT1', 'status' => 'read']]]);
+$wev(['statuses' => [['id' => 'wamid.OUT1', 'status' => 'delivered']]]);
+check('পড়েছেন দেখায়, উল্টো খবরে বদলায় না', DB::value("SELECT status FROM wa_messages WHERE mid = 'wamid.OUT1'") === 'read');
+$wg['send'] = 190;
+check('Meta না নিলে কারণ জানায়', $wj('/send', ['text' => 'x'])->status === 422 && !DB::value("SELECT id FROM wa_messages WHERE text = 'x'"));
+$wg['send'] = 200;
+$jpg = tempnam(sys_get_temp_dir(), 'wa'); file_put_contents($jpg, base64_decode('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z'));
+App\Services\WhatsApp::sendImage($wb, DB::one('SELECT * FROM wa_chats WHERE id = ?', [$wc['id']]), ['tmp_name' => $jpg, 'name' => 'a.jpg', 'size' => filesize($jpg), 'error' => 0], 'লাল রং', null);
+check('ছবি পাঠানো যায়', (end(HttpClient::$sent)['body']['image'] ?? []) === ['id' => 'MEDIAUP', 'caption' => 'লাল রং']);
+$wev($wmsg('w3', ['type' => 'image', 'image' => ['id' => 'IMG1', 'mime_type' => 'image/jpeg']]));
+$im = (int) DB::value("SELECT id FROM wa_messages WHERE mid = 'w3'");
+$mr = http('GET', "/inbox/media/$im");
+check('গ্রাহকের ছবি দেখা যায়', $mr->body === 'BINARY' && $mr->headers['Content-Type'] === 'image/jpeg');
+$wg['mime'] = 'text/html';
+$mr = http('GET', "/inbox/media/$im");
+check('অচেনা ফাইল শুধু ডাউনলোড হয়', $mr->headers['Content-Type'] === 'application/octet-stream' && str_starts_with($mr->headers['Content-Disposition'], 'attachment'));
+$wg['url'] = 'https://evil.example.com/x';
+check('Meta-র বাইরে টোকেন যায় না', http('GET', "/inbox/media/$im")->status === 404 && !array_filter(HttpClient::$sent, fn($x) => str_contains($x['url'], 'evil')));
+$pj = json_decode(http('GET', '/inbox/poll?chat=' . $wc['id'] . '&after=' . ($im - 1))->body, true);
+check('নতুন মেসেজ নিজে থেকে আসে', $pj['last'] === $im && str_contains($pj['html'], "inbox/media/$im"));
+$wev(['contacts' => [['profile' => ['name' => 'গোপন'], 'user_id' => 'BD.1234567890']], 'messages' => [['id' => 'w5', 'from_user_id' => 'BD.1234567890', 'timestamp' => (string) time(), 'type' => 'text', 'text' => ['body' => 'হাই']]]]);
+$hc = DB::one("SELECT * FROM wa_chats WHERE contact = 'BD.1234567890'");
+$wj('/send', ['text' => 'হ্যালো'], (int) $hc['id']);
+check('নম্বর লুকানো গ্রাহককেও উত্তর', $hc['phone'] === null && (end(HttpClient::$sent)['body']['recipient'] ?? '') === 'BD.1234567890');
+$or = $wj('/order');
+check('চ্যাট থেকে অর্ডার', str_contains($or->headers['Location'] ?? '', '/orders/create') && str_contains($of = http('GET', '/orders/create')->body, '01711300001') && str_contains($of, 'ধানমন্ডি'));
+check('খোঁজা', str_contains(http('GET', '/inbox?q=01711300001')->body, 'রিনা') && !str_contains(http('GET', '/inbox?q=01799999999')->body, 'রিনা'));
+DB::update('wa_chats', ['last_in_at' => date('Y-m-d H:i:s', time() - 90000)], ['id' => $wc['id']]);
+$n = count(HttpClient::$sent);
+check('২৪ ঘণ্টার পরে পাঠায় না', $wj('/send', ['text' => 'late'])->status === 422 && count(HttpClient::$sent) === $n);
+actAs($B['uid'], $B['bid']);
+check('অন্য দোকানের চ্যাট দেখা যায় না', http('GET', '/inbox/' . $wc['id'])->status === 404 && http('GET', "/inbox/media/$im")->status === 404 && $wj('/send', ['text' => 'x'])->status === 404);
+actAs($A['uid'], $A['bid']);
+http('POST', '/inbox/setup', ['forget' => '1']);
+check('নম্বর সরালে বন্ধ, পুরোনো মেসেজ থাকে', !App\Services\WhatsApp::connected($wb) && str_contains(http('GET', '/inbox')->body, 'রিনা'));
+HttpClient::fake(null);
+
 section('ফোনে অ্যাপের মতো');
 actAs($A['uid'], $A['bid']);
 $pg = http('GET', '/orders')->body;
