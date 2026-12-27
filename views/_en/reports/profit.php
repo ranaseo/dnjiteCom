@@ -34,6 +34,28 @@ $bw = 84; $gap = ($W - 40 - count($steps) * $bw) / (count($steps) - 1);
 </div>
 
 <div class="card">
+  <div class="card-h flex-wrap gap-2"><h2>Daily ad spend and sales</h2>
+    <?php if ($fb['on']): ?><form method="post" action="<?= e(url('accounting/facebook/sync')) ?>" class="flex items-center gap-2"><?= csrf_field() ?><span class="text-xs text-slate-500">Last fetched from Facebook: <?= bn_date((string) $fb['at'], true) ?></span><button class="btn btn-sm">Fetch now</button></form>
+    <?php else: ?><a class="btn btn-sm btn-primary" href="<?= e(url('accounting', ['tab' => 'facebook'])) ?>">Connect Facebook ad account</a><?php endif; ?></div>
+  <?php if ($fb['error']): ?><p class="mx-4 mt-3 text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"><?= te((string) $fb['error']) ?> <a class="underline" href="<?= e(url('accounting', ['tab' => 'facebook'])) ?>">Fix it</a></p><?php endif; ?>
+  <div class="overflow-x-auto max-h-[32rem] overflow-y-auto"><table class="tbl">
+    <thead class="sticky top-0 bg-white"><tr><th>Date</th><th class="text-right">Ad spend</th><th class="text-right">Orders</th><th class="text-right">Sales</th><th class="text-right">Ads per order</th><th class="text-right">ROAS</th><th class="text-right">Left after ads</th></tr></thead>
+    <?php $line = function (array $r, string $name, string $cls = '') { ?>
+    <tr class="<?= $cls ?>"><td class="whitespace-nowrap"><?= $name ?></td>
+      <td class="text-right num whitespace-nowrap"><?php if ($r['ads'] > 0): ?><?php if ($r['usd'] > 0): ?>$<?= bn(number_format($r['usd'], 2)) ?><div class="text-xs text-slate-500 font-normal"><?= money(round($r['ads'])) ?></div><?php else: ?><?= money(round($r['ads'])) ?><?php endif; ?><?php else: ?>—<?php endif; ?></td>
+      <td class="text-right num"><?= $r['orders'] ? bn($r['orders']) : '—' ?></td><td class="text-right num"><?= $r['value'] > 0 ? money(round($r['value'])) : '—' ?></td>
+      <td class="text-right num"><?= $r['cpa'] === null ? '—' : money(round($r['cpa'])) ?></td><td class="text-right num"><?= $r['roas'] === null ? '—' : bn($r['roas']) . 'x' ?></td>
+      <td class="text-right num font-medium <?= $r['left'] < 0 ? 'text-rose-700' : '' ?>"><?= $r['orders'] || $r['ads'] > 0 ? money(round($r['left'])) : '—' ?></td></tr>
+    <?php }; ?>
+    <tbody>
+      <?php $line($daily['total'], 'Total', 'font-semibold bg-emerald-50'); ?>
+      <?php foreach ($daily['rows'] as $r) { $line($r, te(bn_date($r['date'])) . ($r['date'] === today() ? ' <span class="badge bg-slate-100 text-slate-700">Today</span>' : '')); } ?>
+    </tbody>
+  </table></div>
+  <p class="px-4 py-3 text-xs text-slate-600">Sales are counted on the day the order came in, without cancelled orders, from all sources. Left after ads = product price − cost price − ad spend. Courier, returns and other costs are not taken out.<?php if ($daily['no_cost']): ?> <b class="text-amber-800">Some products have no cost price, so the last column looks higher than it is.</b><?php endif; ?></p>
+</div>
+
+<div class="card">
   <div class="card-h"><h2>From sales to real profit</h2><span class="text-xs text-slate-500">How much is deducted at each step</span></div>
   <div class="card-b">
     <svg viewBox="0 0 <?= $W ?> <?= $H ?>" class="w-full h-auto" role="img" aria-label="Steps from sales to real profit">

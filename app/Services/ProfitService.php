@@ -116,6 +116,42 @@ final class ProfitService
         ];
     }
 
+    /**
+     * প্রতিদিনের বিজ্ঞাপন খরচ আর সেদিন আসা অর্ডার, পাশাপাশি (নতুন দিন আগে)।
+     * অর্ডার ধরা হয় যেদিন এসেছে সেদিনে, কারণ বিজ্ঞাপনের ফল দেখতে সেটাই লাগে; বাতিল অর্ডার বাদ।
+     * left = পণ্যের দাম − কেনা দাম − বিজ্ঞাপন (কুরিয়ার, রিটার্ন আর অন্য খরচ বাদে)
+     * @return array{rows:list<array<string,mixed>>,total:array<string,mixed>,no_cost:bool}
+     */
+    public static function adsDaily(int $bid, string $from, string $to): array
+    {
+        $ts = [$bid, $from . ' 00:00:00', $to . ' 23:59:59'];
+        $zero = ['orders' => 0, 'value' => 0.0, 'goods' => 0.0, 'cost' => 0.0, 'usd' => 0.0, 'ads' => 0.0];
+        $by = [];
+        foreach (DB::all('SELECT ' . DB::dateExpr('created_at') . " AS d, COUNT(*) AS n, SUM(total) AS v, SUM(total - delivery_charge) AS g FROM orders WHERE business_id = ? AND created_at BETWEEN ? AND ? AND status <> 'cancelled' GROUP BY d", $ts) as $r) {
+            $by[$r['d']] = ['orders' => (int) $r['n'], 'value' => (float) $r['v'], 'goods' => (float) $r['g']] + $zero;
+        }
+        $noCost = false;
+        foreach (DB::all('SELECT ' . DB::dateExpr('o.created_at') . " AS d, SUM(i.qty * i.cost_at_sale) AS c, SUM(CASE WHEN COALESCE(i.cost_at_sale, 0) = 0 THEN 1 ELSE 0 END) AS z FROM orders o JOIN order_items i ON i.order_id = o.id WHERE o.business_id = ? AND o.created_at BETWEEN ? AND ? AND o.status <> 'cancelled' GROUP BY d", $ts) as $r) {
+            $by[$r['d']]['cost'] = (float) $r['c'];
+            $noCost = $noCost || (int) $r['z'] > 0;
+        }
+        foreach (DB::all("SELECT spent_on AS d, SUM(CASE WHEN currency = 'USD' THEN amount ELSE 0 END) AS u, SUM(amount_bdt) AS t FROM ad_spends WHERE business_id = ? AND spent_on BETWEEN ? AND ? GROUP BY spent_on", [$bid, $from, $to]) as $r) {
+            $d = substr((string) $r['d'], 0, 10);
+            $by[$d] = ['usd' => (float) $r['u'], 'ads' => (float) $r['t']] + ($by[$d] ?? $zero);
+        }
+        $calc = fn(array $x) => $x + ['cpa' => $x['ads'] > 0 && $x['orders'] > 0 ? $x['ads'] / $x['orders'] : null, 'roas' => $x['ads'] > 0 ? round($x['value'] / $x['ads'], 2) : null, 'left' => $x['goods'] - $x['cost'] - $x['ads']];
+        $rows = [];
+        $sum = $zero;
+        for ($t = strtotime($to); $t >= strtotime($from); $t = strtotime('-1 day', $t)) {
+            $x = ($by[date('Y-m-d', $t)] ?? []) + $zero;
+            foreach ($zero as $k => $_) {
+                $sum[$k] += $x[$k];
+            }
+            $rows[] = ['date' => date('Y-m-d', $t)] + $calc($x);
+        }
+        return ['rows' => $rows, 'total' => $calc($sum), 'no_cost' => $noCost];
+    }
+
     /** দিনভিত্তিক অর্ডার ও ডেলিভারি (ড্যাশবোর্ডের চার্টের জন্য) */
     public static function daily(int $businessId, int $days = 14): array
     {

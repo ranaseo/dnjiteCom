@@ -8,6 +8,7 @@ use App\Core\DB;
 use App\Core\Request;
 use App\Services\AccountingService;
 use App\Services\Activity;
+use App\Services\FacebookAds;
 use App\Services\Settings;
 use App\Services\StoreService;
 
@@ -17,7 +18,7 @@ final class AccountingController
     public function index(Request $req): string
     {
         $b = bid();
-        $tab = in_array($req->str('tab'), ['settings', 'ads'], true) ? $req->str('tab') : 'settings';
+        $tab = in_array($req->str('tab'), ['settings', 'ads', 'facebook'], true) ? $req->str('tab') : 'settings';
         $month = preg_match('/^\d{4}-\d{2}$/', $req->str('month')) ? $req->str('month') : date('Y-m');
         $from = "$month-01";
         $to = date('Y-m-t', strtotime($from));
@@ -33,8 +34,76 @@ final class AccountingController
             'outside' => (float) $s['store_delivery_outside'],
             'spends' => $tab === 'ads' ? DB::all('SELECT a.*, u.name AS user_name FROM ad_spends a LEFT JOIN users u ON u.id = a.created_by WHERE a.business_id = ? AND a.spent_on BETWEEN ? AND ? ORDER BY a.spent_on DESC, a.id DESC', [$b, $from, $to]) : [],
             'spendSum' => AccountingService::adSpend($b, $from, $to),
+            'fb' => ['on' => FacebookAds::connected($b), 'token' => Settings::masked($b, 'fbads_token'), 'accounts' => FacebookAds::accounts($b), 'list' => json_decode((string) Settings::get($b, 'fbads_list', '[]'), true) ?: [], 'at' => Settings::get($b, 'fbads_synced_at'), 'error' => Settings::get($b, 'fbads_error'), 'overlap' => $tab === 'settings' ? 0 : FacebookAds::overlapDays($b)],
             'canSettings' => Auth::can('settings.manage'),
         ]);
+    }
+
+    /** টোকেন যাচাই, অ্যাকাউন্ট বাছাই, তারপর গত ৯০ দিনের খরচ আনা */
+    public function facebook(Request $req): never
+    {
+        $b = bid();
+        $back = fn() => redirect('/accounting', ['tab' => 'facebook']);
+        if ($req->str('forget') === '1') {
+            foreach (['fbads_token', 'fbads_accounts', 'fbads_list', 'fbads_synced_at', 'fbads_error'] as $k) {
+                Settings::set($b, $k, null);
+            }
+            flash('success', 'ফেসবুক অ্যাড অ্যাকাউন্ট সরানো হয়েছে। আগে আসা খরচ থেকে যাবে');
+            $back();
+        }
+        $t = trim($req->str('fbads_token'));
+        if ($t !== '' && !str_contains($t, '•')) {
+            if (!preg_match('/^EA[A-Za-z0-9]{40,}$/', $t)) {
+                throw new \InvalidArgumentException('টোকেন EA দিয়ে শুরু হয়, আবার কপি করুন');
+            }
+            $list = FacebookAds::available($t);
+            if (!$list) {
+                throw new \InvalidArgumentException('এই টোকেনে কোনো অ্যাড অ্যাকাউন্ট নেই। System user-কে অ্যাড অ্যাকাউন্টের অনুমতি দিন');
+            }
+            Settings::set($b, 'fbads_token', $t);
+            Settings::set($b, 'fbads_list', json_encode($list, JSON_UNESCAPED_UNICODE));
+            Activity::log('settings.saved', 'settings', null, ['section' => 'facebook-ads']);
+            if (count($list) > 1) {
+                flash('success', 'টোকেন ঠিক আছে। এবার এই দোকানের অ্যাড অ্যাকাউন্ট বাছাই করুন');
+                $back();
+            }
+            $pick = [$list[0]['id']];
+        } else {
+            $pick = array_map('strval', (array) ($req->post['accounts'] ?? []));
+        }
+        $list = json_decode((string) Settings::get($b, 'fbads_list', '[]'), true) ?: [];
+        $chosen = array_values(array_filter($list, fn($a) => in_array($a['id'], $pick, true)));
+        if (!$chosen) {
+            throw new \InvalidArgumentException('অন্তত একটা অ্যাড অ্যাকাউন্ট বাছাই করুন');
+        }
+        foreach ($chosen as $a) {
+            if (!isset(AccountingService::CURRENCIES[$a['currency']])) {
+                throw new \InvalidArgumentException('শুধু ডলার বা টাকার অ্যাড অ্যাকাউন্ট যুক্ত করা যায়');
+            }
+            if ($a['currency'] === 'USD' && AccountingService::currentRate($b) === null) {
+                throw new \InvalidArgumentException('আগে "হিসাব সেটিংস" থেকে ডলার রেট দিন, তারপর অ্যাকাউন্ট বাছাই করুন');
+            }
+        }
+        // বাদ দেওয়া অ্যাকাউন্টের আগে আসা খরচও সরে যাক, নইলে অন্য দোকানের খরচ হিসাবে থেকে যায়
+        foreach (FacebookAds::accounts($b) as $old) {
+            if (!in_array($old['id'], $pick, true)) {
+                DB::run("DELETE FROM ad_spends WHERE business_id = ? AND source = 'meta' AND ref LIKE ?", [$b, $old['id'] . ':%']);
+            }
+        }
+        Settings::set($b, 'fbads_accounts', json_encode($chosen, JSON_UNESCAPED_UNICODE));
+        $r = FacebookAds::sync($b, 90);
+        flash($r['ok'] ? 'success' : 'error', $r['ok'] ? 'যুক্ত হয়েছে। গত ৯০ দিনের খরচ এসেছে, এখন থেকে নিজে আসবে' : (string) $r['error']);
+        $r['ok'] ? redirect('/reports/profit') : $back();
+    }
+
+    public function facebookSync(Request $req): never
+    {
+        if (!FacebookAds::connected(bid())) {
+            throw new \InvalidArgumentException('আগে ফেসবুক অ্যাড অ্যাকাউন্ট যুক্ত করুন');
+        }
+        $r = FacebookAds::sync(bid(), 7);
+        flash($r['ok'] ? 'success' : 'error', $r['ok'] ? 'ফেসবুকের খরচ হালনাগাদ হয়েছে' : (string) $r['error']);
+        back();
     }
 
     public function saveSettings(Request $req): never

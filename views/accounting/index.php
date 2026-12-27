@@ -31,6 +31,7 @@ $rateLabel = $rate ? '৳' . bn(rtrim(rtrim(number_format($rate, 2), '0'), '.'))
 <div class="flex gap-1 bg-slate-100 rounded-xl p-1 overflow-x-auto">
   <a href="<?= e(url('accounting')) ?>" class="tab <?= $tab === 'settings' ? 'tab-on' : '' ?>">হিসাব সেটিংস</a>
   <a href="<?= e(url('accounting', ['tab' => 'ads'])) ?>" class="tab <?= $tab === 'ads' ? 'tab-on' : '' ?>">বিজ্ঞাপন খরচ</a>
+  <a href="<?= e(url('accounting', ['tab' => 'facebook'])) ?>" class="tab <?= $tab === 'facebook' ? 'tab-on' : '' ?>">ফেসবুক অ্যাড অ্যাকাউন্ট</a>
 </div>
 
 <?php if ($tab === 'settings'): ?>
@@ -67,6 +68,38 @@ $rateLabel = $rate ? '৳' . bn(rtrim(rtrim(number_format($rate, 2), '0'), '.'))
   </div>
 </div>
 
+<?php elseif ($tab === 'facebook'): ?>
+<div class="grid lg:grid-cols-2 gap-4 items-start">
+  <div class="card card-b space-y-4">
+    <div class="flex items-center gap-2"><h2 class="font-semibold">ফেসবুক অ্যাড অ্যাকাউন্ট</h2><span class="badge <?= $fb['on'] ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-600' ?>"><?= $fb['on'] ? 'যুক্ত' : 'যুক্ত হয়নি' ?></span></div>
+    <p class="text-sm text-slate-700">যুক্ত করলে প্রতিদিনের খরচ ঘণ্টায় ঘণ্টায় নিজে আসবে, ডলার রেটে টাকা হয়ে লাভ-ক্ষতিতে বসবে। আমরা শুধু খরচ পড়ি, আপনার অ্যাডে কিছু বদলাই না।</p>
+    <?php if ($rate === null): ?><p class="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">আগে <a class="underline" href="<?= e(url('accounting')) ?>">হিসাব সেটিংস</a> থেকে ডলার রেট দিন।</p><?php endif; ?>
+    <?php if ($fb['error']): ?><p class="text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"><?= e((string) $fb['error']) ?></p><?php endif; ?>
+    <?php if ($fb['overlap']): ?><p class="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><?= bn($fb['overlap']) ?> দিনে হাতে লেখা ফেসবুক খরচও আছে, তাই দুবার গোনা হচ্ছে। <a class="underline" href="<?= e(url('accounting', ['tab' => 'ads'])) ?>">বিজ্ঞাপন খরচ</a> থেকে হাতে লেখাগুলো মুছে দিন।</p><?php endif; ?>
+    <?php if ($canSettings): ?>
+    <form method="post" action="<?= e(url('accounting/facebook')) ?>" class="space-y-4"><?= csrf_field() ?>
+      <div><label class="label" for="fb-token">Access token</label><input id="fb-token" name="fbads_token" class="input font-mono" value="<?= e($fb['token']) ?>" placeholder="EA…" autocomplete="off" spellcheck="false"></div>
+      <?php if ($fb['list']): $picked = array_column($fb['accounts'], 'id'); ?>
+      <fieldset class="space-y-1.5"><legend class="label">এই দোকানের অ্যাড অ্যাকাউন্ট</legend>
+        <?php foreach ($fb['list'] as $a): ?><label class="flex items-start gap-2.5 rounded-lg border border-slate-200 px-3 py-2 cursor-pointer"><input type="checkbox" class="mt-1" name="accounts[]" value="<?= htmlspecialchars($a['id'], ENT_QUOTES, 'UTF-8') ?>" <?= in_array($a['id'], $picked, true) ? 'checked' : '' ?>><span class="min-w-0"><span class="font-medium"><?= htmlspecialchars($a['name'], ENT_QUOTES, 'UTF-8') ?></span> <span class="text-sm text-slate-600"><?= htmlspecialchars($a['currency'], ENT_QUOTES, 'UTF-8') ?></span><span class="block text-xs text-slate-500 num"><?= htmlspecialchars($a['id'], ENT_QUOTES, 'UTF-8') ?></span><?php if ($a['tz'] !== '' && $a['tz'] !== 'Asia/Dhaka'): ?><span class="block text-xs text-amber-800">এই অ্যাকাউন্টের দিন <?= htmlspecialchars($a['tz'], ENT_QUOTES, 'UTF-8') ?> সময়ে শুরু হয়, তাই দৈনিক খরচ বাংলাদেশের দিনের সাথে কয়েক ঘণ্টা এদিক-ওদিক হবে</span><?php endif; ?></span></label><?php endforeach; ?>
+      </fieldset><?php endif; ?>
+      <div class="flex flex-wrap gap-2"><button class="btn btn-primary"><?= $fb['list'] ? 'সেভ ও খরচ আনুন' : 'টোকেন যাচাই করুন' ?></button><?php if ($fb['token'] !== ''): ?><button name="forget" value="1" class="btn btn-danger" data-confirm="ফেসবুক অ্যাড অ্যাকাউন্ট সরাবেন? নতুন খরচ আর আসবে না।">সরান</button><?php endif; ?></div>
+    </form>
+    <?php endif; ?>
+    <?php if ($fb['on']): ?><form method="post" action="<?= e(url('accounting/facebook/sync')) ?>" class="flex items-center gap-3 border-t border-slate-100 pt-4"><?= csrf_field() ?><button class="btn btn-sm">এখনই আনুন</button><span class="text-xs text-slate-500">শেষ এসেছে: <?= bn_date((string) $fb['at'], true) ?></span></form><?php endif; ?>
+  </div>
+  <div class="card card-b space-y-3">
+    <h2 class="font-semibold">টোকেন কোথায় পাবেন</h2>
+    <ol class="text-sm text-slate-700 list-decimal pl-5 space-y-2">
+      <li><a class="text-emerald-700 underline" href="https://business.facebook.com/settings/system-users" target="_blank" rel="noopener">Business Settings → System users</a> খুলুন, একজন system user বানান।</li>
+      <li><b>Assign assets</b> চেপে এই দোকানের অ্যাড অ্যাকাউন্ট দিন, অনুমতি <b>View performance</b>।</li>
+      <li><b>Generate token</b> চাপুন, আপনার Meta অ্যাপ বাছাই করুন, অনুমতিতে শুধু <b>ads_read</b> টিক দিন, মেয়াদ Never।</li>
+      <li>টোকেনটা কপি করে Access token ঘরে বসান।</li>
+    </ol>
+    <p class="hint">অ্যাপে Marketing API না থাকলে ads_read দেখাবে না। তখন Meta অ্যাপে আগে Marketing API যোগ করুন।</p>
+  </div>
+</div>
+
 <?php else: ?>
 <div class="grid lg:grid-cols-3 gap-4">
   <form method="post" action="<?= e(url('accounting/ad-spends')) ?>" class="card card-b space-y-3 self-start">
@@ -96,10 +129,10 @@ $rateLabel = $rate ? '৳' . bn(rtrim(rtrim(number_format($rate, 2), '0'), '.'))
       <?php foreach ($spends as $r): ?>
         <tr>
           <td class="whitespace-nowrap"><?= e(bn_date($r['spent_on'])) ?></td>
-          <td><?= e(AccountingService::PLATFORMS[$r['platform']] ?? $r['platform']) ?><?php if ($r['campaign']): ?><div class="text-xs text-slate-500"><?= e($r['campaign']) ?></div><?php endif; ?></td>
+          <td><?= e(AccountingService::PLATFORMS[$r['platform']] ?? $r['platform']) ?><?php if ($r['campaign']): ?><div class="text-xs text-slate-500"><?= e($r['campaign']) ?></div><?php endif; ?><?php if ($r['source'] === 'meta'): ?><span class="badge bg-sky-100 text-sky-800">নিজে এসেছে</span><?php endif; ?></td>
           <td class="text-right num whitespace-nowrap"><?= $r['currency'] === 'USD' ? '$' . bn(number_format((float) $r['amount'], 2)) : money($r['amount']) ?><?php if ($r['currency'] === 'USD'): ?><div class="text-xs text-slate-500">৳<?= bn((float) $r['rate']) ?> রেট<?= (float) $r['fee_percent'] > 0 ? ' + ' . bn((float) $r['fee_percent']) . '%' : '' ?></div><?php endif; ?></td>
           <td class="text-right num font-medium"><?= money($r['amount_bdt']) ?></td>
-          <td class="text-right"><form method="post" action="<?= e(url('accounting/ad-spends/' . $r['id'] . '/delete')) ?>" data-confirm="এই খরচ মুছবেন?"><?= csrf_field() ?><button class="text-xs text-rose-600">মুছুন</button></form></td>
+          <td class="text-right"><?php if ($r['source'] !== 'meta'): ?><form method="post" action="<?= e(url('accounting/ad-spends/' . $r['id'] . '/delete')) ?>" data-confirm="এই খরচ মুছবেন?"><?= csrf_field() ?><button class="text-xs text-rose-600">মুছুন</button></form><?php endif; ?></td>
         </tr>
       <?php endforeach; ?>
       <?php if (!$spends): ?><tr><td colspan="5" class="text-center text-slate-500 py-8">এই মাসে বিজ্ঞাপন খরচ লেখা হয়নি</td></tr><?php endif; ?>

@@ -43,7 +43,9 @@ final class ReportController
              WHERE s.business_id = ? AND s.delivered_at BETWEEN ? AND ? GROUP BY COALESCE(c.district, 'অজানা') HAVING COUNT(*) > 0 ORDER BY ret DESC, ok DESC LIMIT 15",
             [$b, "$from 00:00:00", "$to 23:59:59"]
         );
-        return view('reports/profit', compact('summary', 'trend', 'products', 'returnsByProduct', 'districts', 'month') + ['title' => 'লাভ-ক্ষতি']);
+        $daily = ProfitService::adsDaily($b, $from, min($to, today()));
+        $fb = ['on' => \App\Services\FacebookAds::connected($b), 'at' => \App\Services\Settings::get($b, 'fbads_synced_at'), 'error' => \App\Services\Settings::get($b, 'fbads_error')];
+        return view('reports/profit', compact('daily', 'fb') + compact('summary', 'trend', 'products', 'returnsByProduct', 'districts', 'month') + ['title' => 'লাভ-ক্ষতি']);
     }
 
     public function activity(Request $req): string

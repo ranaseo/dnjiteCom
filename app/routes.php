@@ -112,6 +112,8 @@ $r->group(['auth', 'csrf'], function ($r) {
     $r->post('/expenses', [ExpenseController::class, 'store'], ['perm:expenses.manage']);
     $r->post('/expenses/{id}/delete', [ExpenseController::class, 'destroy'], ['perm:expenses.manage']);
     $r->get('/accounting', [AccountingController::class, 'index'], ['perm:reports.profit']);
+    $r->post('/accounting/facebook', [AccountingController::class, 'facebook'], ['perm:settings.manage']);
+    $r->post('/accounting/facebook/sync', [AccountingController::class, 'facebookSync'], ['perm:reports.profit']);
     $r->post('/accounting/settings', [AccountingController::class, 'saveSettings'], ['perm:settings.manage']);
     $r->post('/accounting/rates/{id}/delete', [AccountingController::class, 'deleteRate'], ['perm:settings.manage']);
     $r->post('/accounting/ad-spends', [AccountingController::class, 'addSpend'], ['perm:expenses.manage']);

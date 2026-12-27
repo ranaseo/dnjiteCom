@@ -34,6 +34,28 @@ $bw = 84; $gap = ($W - 40 - count($steps) * $bw) / (count($steps) - 1);
 </div>
 
 <div class="card">
+  <div class="card-h flex-wrap gap-2"><h2>প্রতিদিনের অ্যাড খরচ আর বিক্রি</h2>
+    <?php if ($fb['on']): ?><form method="post" action="<?= e(url('accounting/facebook/sync')) ?>" class="flex items-center gap-2"><?= csrf_field() ?><span class="text-xs text-slate-500">ফেসবুক থেকে শেষ এসেছে: <?= bn_date((string) $fb['at'], true) ?></span><button class="btn btn-sm">এখনই আনুন</button></form>
+    <?php else: ?><a class="btn btn-sm btn-primary" href="<?= e(url('accounting', ['tab' => 'facebook'])) ?>">ফেসবুক অ্যাড অ্যাকাউন্ট যুক্ত করুন</a><?php endif; ?></div>
+  <?php if ($fb['error']): ?><p class="mx-4 mt-3 text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"><?= e((string) $fb['error']) ?> <a class="underline" href="<?= e(url('accounting', ['tab' => 'facebook'])) ?>">ঠিক করুন</a></p><?php endif; ?>
+  <div class="overflow-x-auto max-h-[32rem] overflow-y-auto"><table class="tbl">
+    <thead class="sticky top-0 bg-white"><tr><th>তারিখ</th><th class="text-right">অ্যাড খরচ</th><th class="text-right">অর্ডার</th><th class="text-right">বিক্রি</th><th class="text-right">প্রতি অর্ডারে অ্যাড</th><th class="text-right">ROAS</th><th class="text-right">অ্যাড বাদে থাকে</th></tr></thead>
+    <?php $line = function (array $r, string $name, string $cls = '') { ?>
+    <tr class="<?= $cls ?>"><td class="whitespace-nowrap"><?= $name ?></td>
+      <td class="text-right num whitespace-nowrap"><?php if ($r['ads'] > 0): ?><?php if ($r['usd'] > 0): ?>$<?= bn(number_format($r['usd'], 2)) ?><div class="text-xs text-slate-500 font-normal"><?= money(round($r['ads'])) ?></div><?php else: ?><?= money(round($r['ads'])) ?><?php endif; ?><?php else: ?>—<?php endif; ?></td>
+      <td class="text-right num"><?= $r['orders'] ? bn($r['orders']) : '—' ?></td><td class="text-right num"><?= $r['value'] > 0 ? money(round($r['value'])) : '—' ?></td>
+      <td class="text-right num"><?= $r['cpa'] === null ? '—' : money(round($r['cpa'])) ?></td><td class="text-right num"><?= $r['roas'] === null ? '—' : bn($r['roas']) . 'x' ?></td>
+      <td class="text-right num font-medium <?= $r['left'] < 0 ? 'text-rose-700' : '' ?>"><?= $r['orders'] || $r['ads'] > 0 ? money(round($r['left'])) : '—' ?></td></tr>
+    <?php }; ?>
+    <tbody>
+      <?php $line($daily['total'], 'মোট', 'font-semibold bg-emerald-50'); ?>
+      <?php foreach ($daily['rows'] as $r) { $line($r, e(bn_date($r['date'])) . ($r['date'] === today() ? ' <span class="badge bg-slate-100 text-slate-700">আজ</span>' : '')); } ?>
+    </tbody>
+  </table></div>
+  <p class="px-4 py-3 text-xs text-slate-600">বিক্রি এখানে ধরা হয়েছে যেদিন অর্ডার এসেছে সেদিনের হিসাবে, বাতিল বাদে, সব উৎস মিলিয়ে। অ্যাড বাদে থাকে = পণ্যের দাম − কেনা দাম − অ্যাড খরচ। কুরিয়ার, রিটার্ন আর অন্য খরচ এতে বাদ যায়নি।<?php if ($daily['no_cost']): ?> <b class="text-amber-800">কিছু পণ্যের কেনা দাম বসানো নেই, তাই শেষ ঘরের অঙ্ক বেশি দেখাচ্ছে।</b><?php endif; ?></p>
+</div>
+
+<div class="card">
   <div class="card-h"><h2>বিক্রি থেকে আসল লাভ</h2><span class="text-xs text-slate-500">প্রতিটা ধাপে কত টাকা কমলো</span></div>
   <div class="card-b">
     <svg viewBox="0 0 <?= $W ?> <?= $H ?>" class="w-full h-auto" role="img" aria-label="বিক্রি থেকে আসল লাভের ধাপ">

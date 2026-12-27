@@ -23,6 +23,7 @@ final class CronController
         $started = microtime(true);
         $r = ShipmentService::sync(null, 300, 25);
         $r['calls'] = \App\Services\AutoCall::run(20.0, 40);
+        $r['fbads'] = \App\Services\FacebookAds::runDue();
         $r['outbox'] = \App\Services\Outbox::drain(15.0, 100);
         // পুরোনো সেশন ও লগইন চেষ্টা পরিষ্কার
         DB::run('DELETE FROM sessions WHERE last_activity < ?', [time() - 1209600]);

@@ -15,6 +15,7 @@ use App\Core\HttpClient;
 use App\Core\Migrator;
 use App\Core\Request;
 use App\Kernel;
+use App\Services\FacebookAds;
 use App\Services\OrderMessage;
 use App\Services\AutoCall;
 use App\Services\Couriers\StatusMap;
@@ -1559,6 +1560,56 @@ check('অন্য দোকানের চ্যাট দেখা যায
 actAs($A['uid'], $A['bid']);
 http('POST', '/inbox/setup', ['forget' => '1']);
 check('নম্বর সরালে বন্ধ, পুরোনো মেসেজ থাকে', !App\Services\WhatsApp::connected($wb) && str_contains(http('GET', '/inbox')->body, 'রিনা'));
+HttpClient::fake(null);
+
+section('ফেসবুক অ্যাড খরচ');
+actAs($A['uid'], $A['bid']);
+$fa = $A['bid']; $ftok = 'EAAF' . str_repeat('q', 60);
+$yd = date('Y-m-d', time() - 86400); $td = today();
+$fbg = ['spend' => [$yd => '10.50', $td => '4.00'], 'fail' => false, 'list' => [['account_id' => '111', 'name' => 'Own', 'currency' => 'USD', 'timezone_name' => 'Asia/Dhaka'], ['account_id' => '222', 'name' => 'Other', 'currency' => 'USD', 'timezone_name' => 'America/New_York'], ['account_id' => '333', 'name' => 'Rupee', 'currency' => 'INR', 'timezone_name' => 'Asia/Kolkata']]];
+HttpClient::fake(function ($m, $u, $h = [], $b = null) use (&$fbg, $ftok) {
+    if (($h['Authorization'] ?? '') !== "Bearer $ftok" || $fbg['fail']) { return ['status' => 400, 'json' => ['error' => ['code' => 190, 'message' => 'expired']]]; }
+    if (str_contains($u, '/me/adaccounts')) { return ['json' => ['data' => $fbg['list']]]; }
+    return ['json' => ['data' => array_map(fn($d, $s) => ['date_start' => $d, 'spend' => $s], array_keys($fbg['spend']), $fbg['spend'])]];
+});
+$metaRows = fn() => DB::all("SELECT * FROM ad_spends WHERE business_id = ? AND source = 'meta' ORDER BY spent_on", [$fa]);
+http('POST', '/accounting/facebook', ['fbads_token' => 'EAAF' . str_repeat('z', 60)]);
+check('ভুল টোকেন নেয় না', Settings::get($fa, 'fbads_token', '') === '');
+http('POST', '/accounting/facebook', ['fbads_token' => $ftok]);
+$fp = http('GET', '/accounting?tab=facebook')->body;
+check('টোকেন ঠিক হলে অ্যাকাউন্ট বাছাই আসে, টোকেন ঢাকা', str_contains($fp, 'value="222"') && !str_contains($fp, $ftok) && !FacebookAds::connected($fa) && str_contains($fp, 'America/New_York'));
+http('POST', '/accounting/facebook', ['accounts' => ['333']]);
+check('ডলার বা টাকা ছাড়া নেয় না', !FacebookAds::connected($fa));
+$rate = AccountingService::currentRate($fa); $fee = 1 + AccountingService::feePercent($fa) / 100;
+http('POST', '/accounting/facebook', ['accounts' => ['111']]);
+$mr = $metaRows();
+check('খরচ দিন ধরে আসে, ডলার রেটে টাকা হয়', count($mr) === 2 && $mr[0]['spent_on'] === $yd && (float) $mr[0]['amount'] === 10.5 && abs((float) $mr[0]['amount_bdt'] - round(10.5 * $rate * $fee, 2)) < 0.01);
+$fbg['spend'] = [$yd => '11.25', $td => '6.00'];
+FacebookAds::sync($fa);
+check('আবার আনলে বদলায়, দুবার হয় না', count($metaRows()) === 2 && (float) $metaRows()[0]['amount'] === 11.25);
+$fo = sampleOrder($fa, '01711400001', 1500);
+$ad = App\Services\ProfitService::adsDaily($fa, $yd, $td);
+$t0 = $ad['rows'][0];
+check('প্রতিদিনের টেবিল: ডলার, অর্ডার, বিক্রি', $t0['date'] === $td && $t0['usd'] === 6.0 && $t0['orders'] >= 1 && $t0['value'] >= 3100 && abs($t0['roas'] - round($t0['value'] / $t0['ads'], 2)) < 0.01 && abs($ad['total']['usd'] - 17.25) < 0.001 && abs($t0['left'] - ($t0['goods'] - $t0['cost'] - $t0['ads'])) < 0.01);
+check('লাভ-ক্ষতির পাতায় দেখা যায়', str_contains($rp = http('GET', '/reports/profit')->body, '$৬.০০') && str_contains($rp, 'প্রতিদিনের অ্যাড খরচ আর বিক্রি'));
+AccountingService::addSpend($fa, $td, 'facebook', 3, 'USD');
+check('হাতে লেখা খরচের সাথে মিললে জানায়', FacebookAds::overlapDays($fa) === 1 && !str_contains(http('GET', '/accounting?tab=ads')->body, 'ad-spends/' . $mr[1]['id'] . '/delete'));
+unset($fbg['spend'][$yd]);
+FacebookAds::sync($fa);
+check('Meta শূন্য করলে সারি সরে', count($metaRows()) === 1);
+HttpClient::$sent = [];
+$r1 = FacebookAds::runDue();
+Settings::set($fa, 'fbads_synced_at', date('Y-m-d H:i:s', time() - 7200));
+check('ঘণ্টায় একবার নিজে আনে', $r1 === 0 && FacebookAds::runDue() === 1);
+$fbg['fail'] = true;
+FacebookAds::sync($fa);
+check('টোকেন নষ্ট হলে জানায়, আগের খরচ থাকে', str_contains((string) Settings::get($fa, 'fbads_error'), 'টোকেনের মেয়াদ') && count($metaRows()) === 1 && str_contains(http('GET', '/reports/profit')->body, 'টোকেনের মেয়াদ'));
+$fbg['fail'] = false;
+http('POST', '/accounting/facebook', ['accounts' => ['222']]);
+check('অ্যাকাউন্ট বদলালে আগেরটার খরচ সরে', $metaRows() !== [] && !array_filter($metaRows(), fn($r) => str_starts_with($r['ref'], '111:')));
+http('POST', '/accounting/facebook', ['forget' => '1']);
+check('সরালে বন্ধ', !FacebookAds::connected($fa));
+DB::run('DELETE FROM ad_spends WHERE business_id = ? AND spent_on >= ?', [$fa, $yd]);
 HttpClient::fake(null);
 
 section('ফোনে অ্যাপের মতো');

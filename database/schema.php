@@ -477,10 +477,13 @@ return [
             'fee_percent' => 'money|default:0',
             'amount_bdt' => 'money',
             'note' => 'string:255|null',
+            // meta = ফেসবুক থেকে নিজে আসা, null = হাতে লেখা; ref = "অ্যাকাউন্ট:তারিখ"
+            'source' => 'string:10|null',
+            'ref' => 'string:60|null',
             'created_by' => 'fk|null',
             'created_at' => 'datetime|null',
         ],
-        'indexes' => [['business_id,spent_on', false]],
+        'indexes' => [['business_id,spent_on', false], ['business_id,ref', true]],
     ],
     // ফেসবুক পেজের মেসেঞ্জার মেসেজ (ডুপ্লিকেট এড়াতে mid ইউনিক)
     'messenger_messages' => [
