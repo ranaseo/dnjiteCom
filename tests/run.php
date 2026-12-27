@@ -1607,6 +1607,23 @@ check('টোকেন নষ্ট হলে জানায়, আগের �
 $fbg['fail'] = false;
 http('POST', '/accounting/facebook', ['accounts' => ['222']]);
 check('অ্যাকাউন্ট বদলালে আগেরটার খরচ সরে', $metaRows() !== [] && !array_filter($metaRows(), fn($r) => str_starts_with($r['ref'], '111:')));
+// একই মালিকের অন্য দোকান
+$fd = DB::insert('businesses', ['name' => 'Second Shop', 'status' => 'active', 'webhook_token' => bin2hex(random_bytes(16)), 'created_at' => now()]);
+DB::insert('business_user', ['business_id' => $fd, 'user_id' => $A['uid'], 'role' => 'manager']);
+actAs($A['uid'], $fd);
+http('POST', '/accounting/facebook', ['from_shop' => (string) $fa]);
+DB::run("UPDATE business_user SET role = 'owner' WHERE business_id = ?", [$fd]);
+App\Core\Auth::refresh();
+$dp = http('GET', '/accounting?tab=facebook')->body;
+http('POST', '/accounting/facebook', ['from_shop' => (string) $fa]);
+$dp2 = http('GET', '/accounting?tab=facebook')->body;
+check('নিজের অন্য দোকানের টোকেন নেওয়া যায়, অ্যাকাউন্ট নিজে বাছাই হয় না', str_contains($dp, 'name="from_shop" value="' . $fa . '"') && !str_contains($dp, $ftok) && Settings::get($fd, 'fbads_token') === $ftok && FacebookAds::accounts($fd) === [] && str_contains($dp2, 'দোকানে যুক্ত আছে'));
+actAs($B['uid'], $B['bid']);
+http('POST', '/accounting/facebook', ['from_shop' => (string) $fa]);
+check('অন্যের দোকানের টোকেন নেওয়া যায় না', Settings::get($B['bid'], 'fbads_token', '') === '' && !str_contains(http('GET', '/accounting?tab=facebook')->body, 'from_shop'));
+DB::run('DELETE FROM business_user WHERE business_id = ?', [$fd]);
+Settings::set($fd, 'fbads_token', null);
+actAs($A['uid'], $A['bid']);
 http('POST', '/accounting/facebook', ['forget' => '1']);
 check('সরালে বন্ধ', !FacebookAds::connected($fa));
 DB::run('DELETE FROM ad_spends WHERE business_id = ? AND spent_on >= ?', [$fa, $yd]);

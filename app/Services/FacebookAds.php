@@ -33,6 +33,23 @@ final class FacebookAds
         return HttpClient::request('GET', self::GRAPH . $path, ['Authorization' => 'Bearer ' . $token], null, $timeout);
     }
 
+    /**
+     * একই মালিকের অন্য যে দোকানে টোকেন আছে। এক টোকেনেই সব দোকানের অ্যাকাউন্ট দেখা যায়, তাই আবার বানাতে হয় না।
+     * শুধু যে দোকানের মালিক তিনি নিজে; কর্মী হলে টোকেন ধার নেওয়া যায় না।
+     * @return array<int,array{name:string,accounts:list<string>}>
+     */
+    public static function donors(int $bid, int $userId): array
+    {
+        $out = [];
+        foreach (\App\Core\Auth::businesses($userId) as $s) {
+            $id = (int) $s['id'];
+            if ($id !== $bid && $s['role'] === 'owner' && Settings::get($id, 'fbads_token', '') !== '') {
+                $out[$id] = ['name' => (string) $s['name'], 'accounts' => array_column(self::accounts($id), 'id')];
+            }
+        }
+        return $out;
+    }
+
     /** টোকেনে যে যে অ্যাকাউন্ট দেখা যায়। @return list<array{id:string,name:string,currency:string,tz:string}> */
     public static function available(string $token): array
     {

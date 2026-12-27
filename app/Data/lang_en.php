@@ -1331,8 +1331,12 @@ return [
         'আজ' => 'Today',
         'বিক্রি এখানে ধরা হয়েছে যেদিন অর্ডার এসেছে সেদিনের হিসাবে, বাতিল বাদে, সব উৎস মিলিয়ে। অ্যাড বাদে থাকে = পণ্যের দাম − কেনা দাম − অ্যাড খরচ। কুরিয়ার, রিটার্ন আর অন্য খরচ এতে বাদ যায়নি।' => 'Sales are counted on the day the order came in, without cancelled orders, from all sources. Left after ads = product price − cost price − ad spend. Courier, returns and other costs are not taken out.',
         'কিছু পণ্যের কেনা দাম বসানো নেই, তাই শেষ ঘরের অঙ্ক বেশি দেখাচ্ছে।' => 'Some products have no cost price, so the last column looks higher than it is.',
+        'আপনার অন্য দোকানে টোকেন দেওয়া আছে, সেটাই এখানে চলবে। নতুন করে বানাতে হবে না।' => 'Another shop of yours already has a token, and it works here too. No need to make a new one.',
+        ': এই দোকানের টোকেন ব্যবহার করুন' => ': use this shop\'s token',
+        'দোকানে যুক্ত আছে, এখানেও নিলে খরচ দুই দোকানেই গোনা হবে' => 'already uses this account. Picking it here too counts the spend in both shops',
     ],
     'app' => [
+        'ওই দোকানের টোকেন ব্যবহার করা যাবে না' => 'That shop\'s token cannot be used here',
         'ফেসবুক অ্যাড অ্যাকাউন্ট সরানো হয়েছে। আগে আসা খরচ থেকে যাবে' => 'Facebook ad account removed. Spend already fetched stays',
         'এই টোকেনে কোনো অ্যাড অ্যাকাউন্ট নেই। System user-কে অ্যাড অ্যাকাউন্টের অনুমতি দিন' => 'This token has no ad accounts. Give the system user access to the ad account',
         'টোকেন ঠিক আছে। এবার এই দোকানের অ্যাড অ্যাকাউন্ট বাছাই করুন' => 'The token works. Now pick this shop\'s ad account',

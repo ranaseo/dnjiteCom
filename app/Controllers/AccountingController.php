@@ -34,7 +34,7 @@ final class AccountingController
             'outside' => (float) $s['store_delivery_outside'],
             'spends' => $tab === 'ads' ? DB::all('SELECT a.*, u.name AS user_name FROM ad_spends a LEFT JOIN users u ON u.id = a.created_by WHERE a.business_id = ? AND a.spent_on BETWEEN ? AND ? ORDER BY a.spent_on DESC, a.id DESC', [$b, $from, $to]) : [],
             'spendSum' => AccountingService::adSpend($b, $from, $to),
-            'fb' => ['on' => FacebookAds::connected($b), 'token' => Settings::masked($b, 'fbads_token'), 'accounts' => FacebookAds::accounts($b), 'list' => json_decode((string) Settings::get($b, 'fbads_list', '[]'), true) ?: [], 'at' => Settings::get($b, 'fbads_synced_at'), 'error' => Settings::get($b, 'fbads_error'), 'overlap' => $tab === 'settings' ? 0 : FacebookAds::overlapDays($b)],
+            'fb' => ['donors' => $tab === 'facebook' ? FacebookAds::donors($b, (int) Auth::id()) : [], 'on' => FacebookAds::connected($b), 'token' => Settings::masked($b, 'fbads_token'), 'accounts' => FacebookAds::accounts($b), 'list' => json_decode((string) Settings::get($b, 'fbads_list', '[]'), true) ?: [], 'at' => Settings::get($b, 'fbads_synced_at'), 'error' => Settings::get($b, 'fbads_error'), 'overlap' => $tab === 'settings' ? 0 : FacebookAds::overlapDays($b)],
             'canSettings' => Auth::can('settings.manage'),
         ]);
     }
@@ -51,7 +51,15 @@ final class AccountingController
             flash('success', 'ফেসবুক অ্যাড অ্যাকাউন্ট সরানো হয়েছে। আগে আসা খরচ থেকে যাবে');
             $back();
         }
-        $t = trim($req->str('fbads_token'));
+        $from = $req->int('from_shop');
+        if ($from) {
+            if (!isset(FacebookAds::donors($b, (int) Auth::id())[$from])) {
+                throw new \InvalidArgumentException('ওই দোকানের টোকেন ব্যবহার করা যাবে না');
+            }
+            $t = (string) Settings::get($from, 'fbads_token', '');
+        } else {
+            $t = trim($req->str('fbads_token'));
+        }
         if ($t !== '' && !str_contains($t, '•')) {
             if (!preg_match('/^EA[A-Za-z0-9]{40,}$/', $t)) {
                 throw new \InvalidArgumentException('টোকেন EA দিয়ে শুরু হয়, আবার কপি করুন');
@@ -63,7 +71,7 @@ final class AccountingController
             Settings::set($b, 'fbads_token', $t);
             Settings::set($b, 'fbads_list', json_encode($list, JSON_UNESCAPED_UNICODE));
             Activity::log('settings.saved', 'settings', null, ['section' => 'facebook-ads']);
-            if (count($list) > 1) {
+            if ($from || count($list) > 1) { // অন্য দোকানের টোকেনে একটাই থাকলে সেটা ওই দোকানেরই হতে পারে, তাই নিজে বাছাই হয় না
                 flash('success', 'টোকেন ঠিক আছে। এবার এই দোকানের অ্যাড অ্যাকাউন্ট বাছাই করুন');
                 $back();
             }
