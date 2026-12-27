@@ -72,7 +72,7 @@ final class IncompleteController
         ])));
         $_SESSION['_prefill_order'] = [
             'recipient_name' => (string) $row['name'], 'recipient_phone' => (string) $row['phone'], 'recipient_address' => (string) $row['address'],
-            'items' => $items, 'source' => 'website', 'note' => 'অসম্পূর্ণ চেকআউট থেকে' . X, 'raw' => $text,
+            'items' => $items, 'source' => 'website', 'note' => 'অসম্পূর্ণ চেকআউট থেকে' . ($row['details'] ? ' · ' . $row['details'] : ''), 'raw' => $text,
         ];
         redirect('/orders/create', ['from_incomplete' => $row['id']]);
     }
