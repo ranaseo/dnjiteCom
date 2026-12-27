@@ -10,10 +10,7 @@
 <body class="min-h-screen bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-900">
 <div class="min-h-screen grid lg:grid-cols-2">
   <section class="hidden lg:flex flex-col justify-center px-14 text-emerald-50">
-    <div class="flex items-center gap-3 mb-10">
-      <div class="w-11 h-11 rounded-xl bg-emerald-500 text-emerald-950 grid place-items-center font-bold text-xl">D</div>
-      <div class="text-xl font-semibold">DNJ IT eCom</div>
-    </div>
+    <img src="<?= e(asset('app/logo-light.svg')) ?>" width="1741" height="355" alt="DNJ IT eCom" class="h-14 w-auto self-start mb-10">
     <h1 class="text-4xl font-semibold leading-tight text-white">অর্ডার থেকে টাকা হাতে পাওয়া পর্যন্ত,<br>সব এক জায়গায়</h1>
     <ul class="mt-8 space-y-3 text-emerald-100/90">
       <li>✓ সব চ্যানেলের অর্ডার এক তালিকায়, মেসেজ পেস্ট করলেই ফর্ম পূরণ</li>
@@ -24,7 +21,7 @@
   </section>
   <main class="flex items-center justify-center p-6">
     <div class="w-full max-w-md">
-      <div class="flex justify-end mb-3"><form action="<?= e(url('lang')) ?>" method="post" class="inline-flex rounded-lg border border-emerald-700 bg-emerald-950/40 p-0.5 text-xs shrink-0" aria-label="ভাষা"><?= csrf_field() ?>
+      <div class="flex items-center justify-end mb-4"><img src="<?= e(asset('app/logo-light.svg')) ?>" width="1741" height="355" alt="DNJ IT eCom" class="h-9 w-auto mr-auto lg:hidden"><form action="<?= e(url('lang')) ?>" method="post" class="inline-flex rounded-lg border border-emerald-700 bg-emerald-950/40 p-0.5 text-xs shrink-0" aria-label="ভাষা"><?= csrf_field() ?>
         <?php foreach (['bn' => 'বাংলা', 'en' => 'English'] as $lc => $ln): $lon = App\Services\Lang::current() === $lc; ?><button name="lang" value="<?= $lc ?>" <?= $lon ? 'aria-current="true"' : '' ?> class="px-2 py-1 rounded-md cursor-pointer <?= $lon ? 'bg-white text-emerald-900 font-semibold' : 'text-emerald-100 hover:text-white' ?>"><?= $ln ?></button><?php endforeach; ?>
       </form></div>
       <?php foreach (flashes() as $f): ?>

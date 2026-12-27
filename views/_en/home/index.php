@@ -40,7 +40,6 @@ $history = [
 <meta property="og:image" content="<?= e(asset('home/og.png')) ?>">
 <meta name="twitter:card" content="summary_large_image">
 <?php include BASE_PATH . '/views/layouts/_app_head.php'; ?>
-<link rel="icon" href="<?= e(asset('home/icon.png')) ?>">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= e(url('assets/fonts/anek-bangla-bengali-800-normal.woff2')) ?>">
 <link rel="stylesheet" href="<?= e(asset('home.css')) ?>">
 <script type="application/ld+json"><?= json_encode(['@context' => 'https://schema.org', '@type' => 'SoftwareApplication', 'name' => 'DNJ IT eCom', 'applicationCategory' => 'BusinessApplication', 'operatingSystem' => 'Web', 'url' => url('/'), 'description' => $desc, 'publisher' => ['@type' => 'Organization', 'name' => 'DNJ IT', 'url' => 'https://dnjit.com']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
@@ -50,7 +49,7 @@ $history = [
 
 <header class="top">
   <div class="wrap top-in">
-    <a class="brand" href="<?= e(url('/')) ?>"><span class="mark">D</span>DNJ IT eCom</a>
+    <a class="brand" href="<?= e(url('/')) ?>"><img src="<?= e(asset('app/logo-light.svg')) ?>" width="1741" height="355" alt="DNJ IT eCom"></a>
     <nav class="nav" aria-label="Page sections">
       <a href="#fraud">Fraud check</a><a href="#profit">Profit calculator</a><?php if ($plans): ?><a href="#price">Price</a><?php endif; ?><a href="#panel">What's in the panel</a>
     </nav>

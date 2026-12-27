@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= te($title ?? 'DNJ IT eCom') ?></title>
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
+<link rel="icon" type="image/svg+xml" href="<?= e(asset('app/favicon.svg')) ?>">
 </head>
 <body class="bg-slate-50 text-slate-800">
 <header class="bg-white border-b border-slate-200">
-  <div class="max-w-3xl mx-auto px-5 py-4 flex items-center gap-3">
-    <div class="w-9 h-9 rounded-lg bg-emerald-600 text-white grid place-items-center font-bold">D</div>
-    <div class="font-semibold">DNJ IT eCom</div>
-    <nav class="ml-auto flex gap-4 text-sm text-slate-600">
+  <div class="max-w-3xl mx-auto px-5 py-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+    <img src="<?= e(asset('app/logo.svg')) ?>" width="1741" height="355" alt="DNJ IT eCom" class="h-9 w-auto">
+    <nav class="sm:ml-auto flex gap-4 whitespace-nowrap text-sm text-slate-600">
       <a href="<?= e(url('privacy')) ?>" class="hover:text-emerald-700">Privacy</a>
       <a href="<?= e(url('terms')) ?>" class="hover:text-emerald-700">Terms</a>
       <a href="<?= e(url('data-deletion')) ?>" class="hover:text-emerald-700">Data deletion</a>

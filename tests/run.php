@@ -1327,6 +1327,7 @@ $pg = http('GET', '/orders')->body;
 $mf = json_decode((string) file_get_contents(BASE_PATH . '/public/assets/app/app.webmanifest'), true);
 check('হোম স্ক্রিনে যোগ করা যায়, আইকনগুলো আছে', str_contains($pg, 'rel="manifest"') && $mf['display'] === 'standalone' && !array_filter($mf['icons'], fn($i) => !is_file(BASE_PATH . '/public' . $i['src'])));
 check('নিচের মেনু আছে, স্টোরের পাতায় নেই', str_contains($pg, 'data-menu') && !str_contains(http('GET', "/$aslug", [], $sh)->body, 'app.webmanifest'));
+check('প্যানেলে নতুন লোগো', str_contains($pg, 'app/logo.svg') && str_contains($pg, 'app/favicon.svg'));
 Auth::logout();
 check('লগইন পাতা থেকেও যোগ করা যায়', str_contains(http('GET', '/login')->body, 'rel="manifest"') && str_contains(http('GET', '/')->body, 'rel="manifest"'));
 

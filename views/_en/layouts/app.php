@@ -51,17 +51,12 @@ if ($reviewer) {
 <title><?= te($title ?? 'Panel') ?> · <?= te($biz['name'] ?? 'DNJ IT eCom') ?></title>
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
 <?php include BASE_PATH . '/views/layouts/_app_head.php'; ?>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23047857'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'>D</text></svg>">
 </head>
 <body class="min-h-screen">
 <div class="flex min-h-screen">
   <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-40 w-64 -translate-x-full bg-white border-r border-slate-200 transition-transform lg:translate-x-0 lg:static lg:shrink-0 flex flex-col">
-    <div class="h-16 flex items-center gap-2.5 px-5 border-b border-slate-100">
-      <div class="w-9 h-9 rounded-lg bg-emerald-700 text-white grid place-items-center font-bold">D</div>
-      <div class="leading-tight">
-        <div class="font-semibold text-slate-900">DNJ IT eCom</div>
-        <div class="text-xs text-slate-500">From order to payment</div>
-      </div>
+    <div class="h-16 flex items-center px-5 border-b border-slate-100">
+      <a href="<?= e(url('/')) ?>"><img src="<?= e(asset('app/logo.svg')) ?>" width="1741" height="355" alt="DNJ IT eCom" class="h-10 w-auto"></a>
     </div>
     <nav class="flex-1 overflow-y-auto p-3 space-y-0.5">
       <?php foreach ($nav as $item): [$href, $label, $icon, $perm] = $item; $badge = $item[4] ?? 0; ?>

@@ -272,7 +272,6 @@ return [
         'টিম ও অনুমতি' => 'Team & permissions',
         'সেটিংস' => 'Settings',
         'প্যানেল' => 'Panel',
-        'অর্ডার থেকে টাকা পর্যন্ত' => 'From order to payment',
         'সংস্করণ ০.১ (MVP)' => 'Version 0.1 (MVP)',
         'মেনু' => 'Menu',
         'দোকান বদলান' => 'Switch shop',
