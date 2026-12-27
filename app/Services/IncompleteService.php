@@ -103,7 +103,7 @@ final class IncompleteService
         $details = [];
         foreach (array_slice(is_array($in['details'] ?? null) ? $in['details'] : [], 0, 12) as $d) {
             if (is_array($d) && is_string($d['value'] ?? null) && trim($d['value']) !== '') {
-                $details[] = mb_substr(trim((string) ($d['label'] ?? '')), 0, 60) . ': ' . mb_substr(trim($d['value']), 0, 150);
+                $details[] = (trim((string) ($d['label'] ?? '')) !== '' ? mb_substr(trim((string) $d['label']), 0, 60) . ': ' : '') . mb_substr(trim($d['value']), 0, 150);
             }
         }
         $data = [
@@ -175,12 +175,21 @@ final class IncompleteService
 (function(){if(window.__dnjit_ic)return;window.__dnjit_ic=1;var E="__ENDPOINT__";if(!document.querySelector('form.checkout,form.woocommerce-checkout'))return;
 var k="dnjit_ic",s=sessionStorage.getItem(k);if(!s){s=Date.now().toString(36)+Math.random().toString(36).slice(2,10);sessionStorage.setItem(k,s);}
 function v(n){var e=document.querySelector('[name="'+n+'"]');return e?(e.value||"").trim():"";}
-function items(){var r=[];document.querySelectorAll('.woocommerce-checkout-review-order-table .cart_item, .wcf-product-table .cart_item').forEach(function(t){var n=t.querySelector('.product-name');var q=(t.querySelector('.product-quantity')||{}).textContent||"1";var p=(t.querySelector('.product-total .amount')||{}).textContent||"0";
-var o=[];t.querySelectorAll('.product-name dl.variation dt').forEach(function(x){var y=x.nextElementSibling;o.push(x.textContent.trim()+" "+(y?y.textContent.trim():""));});
-if(n)r.push({options:o.join(", "),name:n.childNodes[0]?n.childNodes[0].textContent.trim():n.textContent.trim(),qty:parseInt(q.replace(/\D/g,""))||1,price:parseFloat(p.replace(/[^\d.]/g,""))||0});});return r;}
-function total(){var e=document.querySelector('.order-total .amount');return e?parseFloat(e.textContent.replace(/[^\d.]/g,""))||0:0;}
+function txt(e){return e?(e.textContent||"").replace(/\s+/g," ").replace(/\s*\*\s*$/,"").trim():"";}
+function num(e){var m=txt(e).match(/\d[\d,]*(\.\d+)?/);return m?parseFloat(m[0].replace(/,/g,"")):0;}
+function pname(td){var x=td.querySelector('.wcf-product-name');if(x&&txt(x))return txt(x);var c=td.cloneNode(true);c.querySelectorAll('.product-quantity,.variation,img,script,style').forEach(function(z){z.remove();});return txt(c);}
+function items(){var r=[];document.querySelectorAll('.woocommerce-checkout-review-order-table .cart_item, .wcf-product-table .cart_item').forEach(function(t){var n=t.querySelector('.product-name');if(!n)return;
+var o=[];n.querySelectorAll('dl.variation dt').forEach(function(x){o.push(txt(x)+" "+txt(x.nextElementSibling));});
+r.push({name:pname(n),options:o.join(", "),qty:parseInt(num(t.querySelector('.product-quantity')))||1,price:num(t.querySelector('.product-total .amount'))});});return r;}
+function total(){return num(document.querySelector('.order-total .amount'));}
+var STD=/^billing_(first_name|last_name|company|country|address_1|address_2|city|state|postcode|phone|email)$/;
+function labels(e){return e.id?Array.prototype.filter.call(document.querySelectorAll('label'),function(l){return l.htmlFor===e.id;}):[];}
+function details(){var r=[];document.querySelectorAll('form.checkout [name], form.woocommerce-checkout [name]').forEach(function(e){var n=e.name;if(!(/^billing_/.test(n)&&!STD.test(n)||n==="order_comments")||e.type==="hidden")return;
+var pick=e.type==="radio"||e.type==="checkbox";if(pick&&!e.checked)return;var ls=labels(e),row=e.closest('.form-row'),g=txt(row&&row.querySelector('label'))||txt(ls[0]);
+var val=pick?(txt(ls[ls.length-1])||e.value):(e.tagName==="SELECT"?(e.value?txt(e.options[e.selectedIndex]):""):(e.value||"").trim());
+if(val&&!r.some(function(x){return x.label===g&&x.value===val;}))r.push({label:n==="order_comments"?"নোট":(val===g?"":g),value:val});});return r;}
 var last="",t;function send(){var ph=v("billing_phone").replace(/[^\d]/g,"");if(ph.length<11)return;
-var d={session:s,phone:ph,name:(v("billing_first_name")+" "+v("billing_last_name")).trim(),address:[v("billing_address_1"),v("billing_address_2"),v("billing_city")].filter(Boolean).join(", "),items:items(),details:v("order_comments")||document.querySelector('[name="order_comments"]')?[{label:"নোট",value:v("order_comments")}]:[],total:total(),url:location.href};
+var d={session:s,phone:ph,name:(v("billing_first_name")+" "+v("billing_last_name")).trim(),address:[v("billing_address_1"),v("billing_address_2"),v("billing_city")].filter(Boolean).join(", "),items:items(),details:details(),total:total(),url:location.href};
 var j=JSON.stringify(d);if(j===last)return;last=j;
 if(navigator.sendBeacon){navigator.sendBeacon(E,new Blob([j],{type:"text/plain"}));}else{fetch(E,{method:"POST",body:j,keepalive:true,mode:"no-cors"});}}
 document.addEventListener("input",function(e){if(e.target&&/^billing_/.test(e.target.name||"")){clearTimeout(t);t=setTimeout(send,1500);}},true);
