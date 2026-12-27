@@ -158,6 +158,30 @@ $outboxTable = function (array $rows, string $tab): string {
 <?php endif; ?>
 
 <?php if ($tab === 'tracking'): ?>
+<h2 class="font-semibold text-lg mb-2">দোকানে কে আসছে, কী করছে</h2>
+<div class="grid md:grid-cols-2 gap-4 mb-2">
+  <?php foreach ([
+      ['ga4-web', 'Google Analytics', 'গ্রাহক কোথা থেকে আসছে আর কোন পাতা দেখছে, তার ফ্রি রিপোর্ট।', 'ga4_measurement_id', 'Measurement ID', 'G-ABC123XYZ', 'Google Analytics-এ: Admin → Data streams → আপনার স্টোর → Measurement ID', 'ga4_on', 'https://analytics.google.com/', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
+      ['clarity', 'Microsoft Clarity', 'গ্রাহক কোথায় চাপছে, কোথায় আটকে যাচ্ছে, তার ফ্রি ভিডিও রেকর্ডিং আর হিটম্যাপ।', 'clarity_project_id', 'Project ID', 'abc123xyz9', 'Microsoft Clarity-তে: Settings → Overview → Project ID (পুরো কোডটা পেস্ট করলেও হবে)', 'clarity_on', 'https://clarity.microsoft.com/', 'M9 9l11 4-5 2-2 5zM5 3v2M3 5h2M10 4l-1 1M4 10l1-1'],
+  ] as [$sec, $ttl, $desc, $idf, $idl, $ph, $where, $onf, $site, $ico]): $isOn = $v[$idf] !== '' && $v[$onf] === '1'; ?>
+  <form method="post" action="<?= e(url('settings/' . $sec)) ?>" class="card card-b flex flex-col gap-3">
+    <?= csrf_field() ?>
+    <div class="flex items-start gap-3">
+      <span class="w-10 h-10 shrink-0 rounded-lg bg-emerald-50 text-emerald-800 grid place-items-center"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="<?= $ico ?>"/></svg></span>
+      <div class="flex-1 min-w-0"><h3 class="font-semibold"><?= e($ttl) ?></h3><p class="text-sm text-slate-600"><?= e($desc) ?></p></div>
+      <span class="badge shrink-0 <?= $isOn ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-600' ?>"><?= $isOn ? 'চালু' : 'বন্ধ' ?></span>
+    </div>
+    <div><label class="label" for="an-<?= e($sec) ?>"><?= e($idl) ?></label><input id="an-<?= e($sec) ?>" name="<?= e($idf) ?>" class="input font-mono" value="<?= e($v[$idf]) ?>" placeholder="<?= e($ph) ?>" autocomplete="off" spellcheck="false">
+      <p class="hint"><?= e($where) ?>। <a class="text-emerald-700 underline" href="<?= e($site) ?>" target="_blank" rel="noopener">খুলুন</a></p></div>
+    <div class="mt-auto flex items-center justify-between gap-3 pt-1">
+      <label class="flex items-center gap-2.5 text-sm font-medium cursor-pointer"><input type="checkbox" name="<?= e($onf) ?>" value="1" class="peer sr-only" <?= $v[$onf] === '1' ? 'checked' : '' ?>><span aria-hidden="true" class="relative w-10 h-6 rounded-full bg-slate-300 transition-colors peer-checked:bg-emerald-700 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-emerald-600 after:content-[''] after:absolute after:top-1 after:left-1 after:w-4 after:h-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4"></span>চালু রাখুন</label>
+      <button class="btn btn-primary">সেভ</button>
+    </div>
+  </form>
+  <?php endforeach; ?>
+</div>
+<p class="hint mb-6">এগুলো আপনার অনলাইন স্টোর আর ল্যান্ডিং পেজে বসে। গ্রাহক ফর্মে যা লেখেন আর অর্ডারের পাতার নাম-ঠিকানা Clarity-র রেকর্ডিং-এ ঢাকা থাকে। চালু করলে আপনার প্রাইভেসি পাতায় এক লাইনে জানিয়ে দিন।</p>
+<h2 class="font-semibold text-lg mb-2">বিজ্ঞাপনে আসল বিক্রির খবর পাঠানো</h2>
 <div class="card card-b mb-4 text-sm text-slate-700 space-y-1.5">
   <p><b>কী হয়:</b> অর্ডার কনফার্ম বা আসলে ডেলিভারি হলে সেই খবর সার্ভার থেকে সরাসরি Meta, TikTok আর Google Analytics-এ যায়। ফলে বিজ্ঞাপন শেখে কোন ক্লিক থেকে <b>আসল বিক্রি</b> হয়েছে — বাতিল বা রিটার্ন হওয়া অর্ডার নয়।</p>
   <p>গ্রাহকের ফোন, নামের প্রথম অংশ আর জেলা SHA-256 করে (এনক্রিপ্ট করা আকারে) পাঠানো হয়, যেমন প্ল্যাটফর্মগুলো চায়।</p>
@@ -168,14 +192,15 @@ $outboxTable = function (array $rows, string $tab): string {
   $platformCards = [
       'meta' => ['title' => 'Meta (Facebook/Instagram)', 'id' => ['meta_pixel_id', 'Pixel ID', '১৫-১৬ অঙ্কের সংখ্যা'], 'secret' => ['meta_capi_token', 'Conversions API Access Token', 'Events Manager → Settings → Generate access token'], 'test' => ['meta_test_code', 'Test event code (ঐচ্ছিক)', 'TEST12345'], 'events' => 'Purchase, Lead, বা নিজের নাম'],
       'tiktok' => ['title' => 'TikTok', 'id' => ['tiktok_pixel_code', 'Pixel Code', 'C1A2B3…'], 'secret' => ['tiktok_access_token', 'Events API Access Token', 'Events Manager → Settings → Generate'], 'test' => ['tiktok_test_code', 'Test event code (ঐচ্ছিক)', 'TEST12345'], 'events' => 'CompletePayment, PlaceAnOrder'],
-      'ga4' => ['title' => 'Google Analytics 4', 'id' => ['ga4_measurement_id', 'Measurement ID', 'G-XXXXXXXXXX'], 'secret' => ['ga4_api_secret', 'Measurement Protocol API secret', 'Admin → Data streams → Measurement Protocol API secrets'], 'test' => null, 'events' => 'purchase'],
+      'ga4' => ['title' => 'Google Analytics (সার্ভার থেকে)', 'id' => null, 'secret' => ['ga4_api_secret', 'Measurement Protocol API secret', 'Admin → Data streams → Measurement Protocol API secrets'], 'test' => null, 'events' => 'purchase'],
   ];
   foreach ($platformCards as $p => $c): ?>
   <form method="post" action="<?= e(url('settings/tracking')) ?>" class="card card-b space-y-3">
     <?= csrf_field() ?>
     <div class="flex items-center justify-between"><h2 class="font-semibold"><?= e($c['title']) ?></h2>
       <span class="badge <?= $trackingReady[$p] ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-600' ?>"><?= $trackingReady[$p] ? 'চালু' : 'সেটআপ হয়নি' ?></span></div>
-    <div><label class="label"><?= e($c['id'][1]) ?></label><input name="<?= e($c['id'][0]) ?>" class="input font-mono" value="<?= e($v[$c['id'][0]]) ?>" placeholder="<?= e($c['id'][2]) ?>"></div>
+    <?php if (!$c['id']): ?><p class="text-sm text-slate-600">Measurement ID উপরের Google Analytics কার্ড থেকে নেয়<?= $v['ga4_measurement_id'] !== '' ? ': ' . e($v['ga4_measurement_id']) : '। আগে ওখানে বসান।' ?></p>
+    <?php else: ?><div><label class="label"><?= e($c['id'][1]) ?></label><input name="<?= e($c['id'][0]) ?>" class="input font-mono" value="<?= e($v[$c['id'][0]]) ?>" placeholder="<?= e($c['id'][2]) ?>"></div><?php endif; ?>
     <div><label class="label"><?= e($c['secret'][1]) ?></label><?= $secretWithClear($c['secret'][0], $v[$c['secret'][0]]) ?><p class="hint"><?= e($c['secret'][2]) ?></p></div>
     <?php if ($c['test']): ?><div><label class="label"><?= e($c['test'][1]) ?></label><input name="<?= e($c['test'][0]) ?>" class="input font-mono" value="<?= e($v[$c['test'][0]]) ?>" placeholder="<?= e($c['test'][2]) ?>"><p class="hint">থাকলে সব ইভেন্ট শুধু "Test events"-এ যাবে — পরীক্ষা শেষে মুছে দিন।</p></div><?php endif; ?>
     <?php foreach (App\Services\Tracking::TRIGGERS as $t => $tl): ?>

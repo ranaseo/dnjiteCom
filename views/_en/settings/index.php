@@ -158,6 +158,30 @@ $outboxTable = function (array $rows, string $tab): string {
 <?php endif; ?>
 
 <?php if ($tab === 'tracking'): ?>
+<h2 class="font-semibold text-lg mb-2">Who visits your shop and what they do</h2>
+<div class="grid md:grid-cols-2 gap-4 mb-2">
+  <?php foreach ([
+      ['ga4-web', 'Google Analytics', 'Free reports on where your visitors come from and which pages they see.', 'ga4_measurement_id', 'Measurement ID', 'G-ABC123XYZ', 'In Google Analytics: Admin → Data streams → your store → Measurement ID', 'ga4_on', 'https://analytics.google.com/', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
+      ['clarity', 'Microsoft Clarity', 'Free screen recordings and heatmaps that show where shoppers tap and where they get stuck.', 'clarity_project_id', 'Project ID', 'abc123xyz9', 'In Microsoft Clarity: Settings → Overview → Project ID (pasting the whole code works too)', 'clarity_on', 'https://clarity.microsoft.com/', 'M9 9l11 4-5 2-2 5zM5 3v2M3 5h2M10 4l-1 1M4 10l1-1'],
+  ] as [$sec, $ttl, $desc, $idf, $idl, $ph, $where, $onf, $site, $ico]): $isOn = $v[$idf] !== '' && $v[$onf] === '1'; ?>
+  <form method="post" action="<?= e(url('settings/' . $sec)) ?>" class="card card-b flex flex-col gap-3">
+    <?= csrf_field() ?>
+    <div class="flex items-start gap-3">
+      <span class="w-10 h-10 shrink-0 rounded-lg bg-emerald-50 text-emerald-800 grid place-items-center"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="<?= $ico ?>"/></svg></span>
+      <div class="flex-1 min-w-0"><h3 class="font-semibold"><?= te($ttl) ?></h3><p class="text-sm text-slate-600"><?= te($desc) ?></p></div>
+      <span class="badge shrink-0 <?= $isOn ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-600' ?>"><?= $isOn ? 'On' : 'Off' ?></span>
+    </div>
+    <div><label class="label" for="an-<?= e($sec) ?>"><?= te($idl) ?></label><input id="an-<?= e($sec) ?>" name="<?= e($idf) ?>" class="input font-mono" value="<?= e($v[$idf]) ?>" placeholder="<?= te($ph) ?>" autocomplete="off" spellcheck="false">
+      <p class="hint"><?= te($where) ?>। <a class="text-emerald-700 underline" href="<?= e($site) ?>" target="_blank" rel="noopener">Open</a></p></div>
+    <div class="mt-auto flex items-center justify-between gap-3 pt-1">
+      <label class="flex items-center gap-2.5 text-sm font-medium cursor-pointer"><input type="checkbox" name="<?= e($onf) ?>" value="1" class="peer sr-only" <?= $v[$onf] === '1' ? 'checked' : '' ?>><span aria-hidden="true" class="relative w-10 h-6 rounded-full bg-slate-300 transition-colors peer-checked:bg-emerald-700 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-emerald-600 after:content-[''] after:absolute after:top-1 after:left-1 after:w-4 after:h-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4"></span>Switch on</label>
+      <button class="btn btn-primary">Save</button>
+    </div>
+  </form>
+  <?php endforeach; ?>
+</div>
+<p class="hint mb-6">These run on your online store and landing pages. What shoppers type in forms, and the name and address on the order page, are hidden in Clarity recordings. When you switch one on, mention it in a line on your privacy page.</p>
+<h2 class="font-semibold text-lg mb-2">Send real sales to your ads</h2>
 <div class="card card-b mb-4 text-sm text-slate-700 space-y-1.5">
   <p><b>What happens:</b> When an order is confirmed or actually delivered, the server reports it directly to Meta, TikTok and Google Analytics. Your ads then learn which clicks lead to <b>real sales</b> , not to cancelled or returned orders.</p>
   <p>The customer's phone, first name and district are sent as SHA-256 hashes (encrypted), as the platforms require.</p>
@@ -168,14 +192,15 @@ $outboxTable = function (array $rows, string $tab): string {
   $platformCards = [
       'meta' => ['title' => 'Meta (Facebook/Instagram)', 'id' => ['meta_pixel_id', 'Pixel ID', '15–16 digit number'], 'secret' => ['meta_capi_token', 'Conversions API Access Token', 'Events Manager → Settings → Generate access token'], 'test' => ['meta_test_code', 'Test event code (optional)', 'TEST12345'], 'events' => 'Purchase, Lead, or your own name'],
       'tiktok' => ['title' => 'TikTok', 'id' => ['tiktok_pixel_code', 'Pixel Code', 'C1A2B3…'], 'secret' => ['tiktok_access_token', 'Events API Access Token', 'Events Manager → Settings → Generate'], 'test' => ['tiktok_test_code', 'Test event code (optional)', 'TEST12345'], 'events' => 'CompletePayment, PlaceAnOrder'],
-      'ga4' => ['title' => 'Google Analytics 4', 'id' => ['ga4_measurement_id', 'Measurement ID', 'G-XXXXXXXXXX'], 'secret' => ['ga4_api_secret', 'Measurement Protocol API secret', 'Admin → Data streams → Measurement Protocol API secrets'], 'test' => null, 'events' => 'purchase'],
+      'ga4' => ['title' => 'Google Analytics (from the server)', 'id' => null, 'secret' => ['ga4_api_secret', 'Measurement Protocol API secret', 'Admin → Data streams → Measurement Protocol API secrets'], 'test' => null, 'events' => 'purchase'],
   ];
   foreach ($platformCards as $p => $c): ?>
   <form method="post" action="<?= e(url('settings/tracking')) ?>" class="card card-b space-y-3">
     <?= csrf_field() ?>
     <div class="flex items-center justify-between"><h2 class="font-semibold"><?= te($c['title']) ?></h2>
       <span class="badge <?= $trackingReady[$p] ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-600' ?>"><?= $trackingReady[$p] ? 'On' : 'Not set up' ?></span></div>
-    <div><label class="label"><?= te($c['id'][1]) ?></label><input name="<?= e($c['id'][0]) ?>" class="input font-mono" value="<?= e($v[$c['id'][0]]) ?>" placeholder="<?= te($c['id'][2]) ?>"></div>
+    <?php if (!$c['id']): ?><p class="text-sm text-slate-600">The Measurement ID comes from the Google Analytics card above<?= $v['ga4_measurement_id'] !== '' ? ': ' . te($v['ga4_measurement_id']) : '. Add it there first.' ?></p>
+    <?php else: ?><div><label class="label"><?= te($c['id'][1]) ?></label><input name="<?= e($c['id'][0]) ?>" class="input font-mono" value="<?= e($v[$c['id'][0]]) ?>" placeholder="<?= te($c['id'][2]) ?>"></div><?php endif; ?>
     <div><label class="label"><?= te($c['secret'][1]) ?></label><?= $secretWithClear($c['secret'][0], $v[$c['secret'][0]]) ?><p class="hint"><?= te($c['secret'][2]) ?></p></div>
     <?php if ($c['test']): ?><div><label class="label"><?= te($c['test'][1]) ?></label><input name="<?= e($c['test'][0]) ?>" class="input font-mono" value="<?= e($v[$c['test'][0]]) ?>" placeholder="<?= te($c['test'][2]) ?>"><p class="hint">is set, all events go only to "Test events". Clear it after testing.</p></div><?php endif; ?>
     <?php foreach (App\Services\Tracking::TRIGGERS as $t => $tl): ?>

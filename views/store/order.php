@@ -5,7 +5,7 @@ $statusNote = [
     'booked' => 'কুরিয়ারে দেওয়া হয়েছে।', 'in_transit' => 'পণ্য পথে আছে।', 'delivered' => 'ডেলিভারি হয়ে গেছে। ধন্যবাদ!', 'cancelled' => 'অর্ডারটি বাতিল হয়েছে।',
 ][$o['status']] ?? '';
 ?>
-<div class="max-w-xl mx-auto space-y-4">
+<div class="max-w-xl mx-auto space-y-4" data-clarity-mask="true">
   <?php if ($fresh && $o['status'] === 'new'): ?>
   <div class="card card-b text-center py-8">
     <div class="w-16 h-16 mx-auto rounded-full bg-green-100 text-green-700 grid place-items-center text-3xl">✓</div>

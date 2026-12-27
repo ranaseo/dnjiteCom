@@ -1262,6 +1262,20 @@ http('POST', '/settings/tracking', ['gtm_container_id' => "GTM-X');alert(1)//"])
 check('ভুল GTM আইডি নেয় না', Settings::get($A['bid'], 'gtm_container_id', '') === '');
 http('POST', '/settings/tracking', ['gtm_container_id' => 'gtm-abc123']);
 check('GTM স্টোর ও ল্যান্ডিং পেজে', str_contains(http('GET', "/$aslug", [], $sh)->body, "'GTM-ABC123'") && str_contains(http('GET', $base, [], $sh)->body, "'GTM-ABC123'"));
+$home = fn() => http('GET', "/$aslug", [], $sh)->body;
+http('POST', '/settings/clarity', ['clarity_project_id' => "abc');alert(1)//", 'clarity_on' => '1']);
+check('ভুল Clarity ID নেয় না', Settings::get($A['bid'], 'clarity_project_id', '') === '' && !str_contains($home(), 'clarity.ms'));
+http('POST', '/settings/clarity', ['clarity_project_id' => '(window, document, "clarity", "script", "Qx7ab12cd9");', 'clarity_on' => '1']);
+check('Clarity: পুরো কোড পেস্ট করলেও ID বের হয়, স্টোর ও ল্যান্ডিং পেজে বসে', Settings::get($A['bid'], 'clarity_project_id') === 'qx7ab12cd9' && str_contains($home(), '"qx7ab12cd9"') && str_contains(http('GET', $base, [], $sh)->body, '"qx7ab12cd9"'));
+check('প্রিভিউ রেকর্ড হয় না, অর্ডারের পাতা ঢাকা', !str_contains(http('GET', "/s/$aslug")->body, 'clarity.ms') && str_contains(http('GET', "/$aslug/order/" . DB::value("SELECT public_token FROM orders WHERE recipient_phone = '01712349922'"), [], $sh)->body, 'data-clarity-mask="true"'));
+http('POST', '/settings/clarity', ['clarity_project_id' => 'qx7ab12cd9']);
+check('Clarity সুইচ বন্ধ', !str_contains($home(), 'clarity.ms') && Settings::get($A['bid'], 'clarity_project_id') === 'qx7ab12cd9');
+http('POST', '/settings/ga4-web', ['ga4_measurement_id' => 'G-WEB12345', 'ga4_on' => '1']);
+$gaOn = str_contains($home(), 'gtag/js?id=G-WEB12345') && Tracking::configured($A['bid'], 'ga4');
+http('POST', '/settings/ga4-web', ['ga4_measurement_id' => 'G-WEB12345']);
+check('Google Analytics সুইচে চালু আর বন্ধ', $gaOn && !str_contains($home(), 'G-WEB12345') && !Tracking::configured($A['bid'], 'ga4') && Settings::get($A['bid'], 'clarity_on') === '0');
+http('POST', '/settings/ga4-web', ['ga4_measurement_id' => 'G-ABC123', 'ga4_on' => '1']);
+check('সেটিংসে কার্ড দুটো', str_contains($sp2 = http('GET', '/settings', ['tab' => 'tracking'])->body . http('GET', '/settings?tab=tracking')->body, 'settings/clarity') && str_contains($sp2, 'settings/ga4-web'));
 foreach (array_keys(App\Services\StoreService::THEMES) as $t) { Settings::set($A['bid'], 'store_theme', $t); $okT = ($okT ?? true) && str_contains(http('GET', "/$aslug", [], $sh)->body, 'data-theme="' . $t . '"'); }
 Settings::set($A['bid'], 'store_theme', 'x" onload="');
 check('সব ডিজাইন খোলে, অচেনা হলে সাধারণটা', $okT && str_contains(http('GET', "/$aslug", [], $sh)->body, 'data-theme="classic"'));

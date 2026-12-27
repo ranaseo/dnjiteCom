@@ -55,7 +55,9 @@ final class StorefrontController
             'footerPages' => DB::all('SELECT title, slug FROM store_pages WHERE business_id = ? AND is_published = 1 ORDER BY sort, id', [$this->bid]),
             'tracking' => [
                 'meta' => (string) Settings::get($this->bid, 'meta_pixel_id', ''),
-                'ga4' => (string) Settings::get($this->bid, 'ga4_measurement_id', ''),
+                'ga4' => Settings::get($this->bid, 'ga4_on', '1') === '1' ? (string) Settings::get($this->bid, 'ga4_measurement_id', '') : '',
+                // মালিকের নিজের প্রিভিউ রেকর্ড করার দরকার নেই
+                'clarity' => !$this->ctx['preview'] && Settings::get($this->bid, 'clarity_on', '1') === '1' ? (string) Settings::get($this->bid, 'clarity_project_id', '') : '',
                 'tiktok' => (string) Settings::get($this->bid, 'tiktok_pixel_code', ''),
                 'gtm' => (string) Settings::get($this->bid, 'gtm_container_id', ''),
             ],

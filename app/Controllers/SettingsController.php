@@ -34,12 +34,15 @@ final class SettingsController
             'tiktok_pixel_code', 'tiktok_access_token', 'tiktok_test_code', 'tiktok_event_confirmed', 'tiktok_event_delivered',
             'ga4_measurement_id', 'ga4_api_secret', 'ga4_event_confirmed', 'ga4_event_delivered', 'gtm_container_id',
         ],
+        // সহজ কার্ড দুটো আলাদা সেকশন, যাতে একটা সেভ করলে অন্যটার সুইচ না বদলায়
+        'ga4-web' => ['ga4_measurement_id', 'ga4_on'],
+        'clarity' => ['clarity_project_id', 'clarity_on'],
         'telegram' => ['telegram_bot_token', 'telegram_chat_id', 'telegram_on_new', 'telegram_on_cancelled', 'telegram_on_delivered', 'telegram_on_returned'],
         'gsheet' => ['gsheet_url', 'gsheet_on'],
         'messenger' => ['messenger_page_id', 'messenger_page_token', 'messenger_app_secret', 'messenger_on'],
     ];
 
-    private const CHECKBOXES = ['pathao_sandbox', 'sms_enabled', 'sms_on_confirmed', 'sms_on_booked', 'telegram_on_new', 'telegram_on_cancelled', 'telegram_on_delivered', 'telegram_on_returned', 'gsheet_on', 'messenger_on'];
+    private const CHECKBOXES = ['pathao_sandbox', 'sms_enabled', 'sms_on_confirmed', 'sms_on_booked', 'telegram_on_new', 'telegram_on_cancelled', 'telegram_on_delivered', 'telegram_on_returned', 'gsheet_on', 'messenger_on', 'ga4_on', 'clarity_on'];
 
     public function index(Request $req): string
     {
@@ -56,6 +59,8 @@ final class SettingsController
                 $values["{$platform}_event_{$trigger}"] = Tracking::eventName($b, $platform, $trigger);
             }
         }
+        $values['ga4_on'] = (string) Settings::get($b, 'ga4_on', '1');
+        $values['clarity_on'] = (string) Settings::get($b, 'clarity_on', '1');
         $values['telegram_on_new'] = (string) Settings::get($b, 'telegram_on_new', '1');
         $values['sms_tpl_confirmed'] = $values['sms_tpl_confirmed'] ?: SmsService::DEFAULT_TEMPLATES['confirmed'];
         $values['sms_tpl_booked'] = $values['sms_tpl_booked'] ?: SmsService::DEFAULT_TEMPLATES['booked'];
@@ -99,6 +104,16 @@ final class SettingsController
         }
         if ($field === 'ga4_measurement_id' && !preg_match('/^G-[A-Z0-9]{4,}$/i', $val)) {
             throw new \InvalidArgumentException('GA4 Measurement ID দেখতে এমন: G-XXXXXXXXXX');
+        }
+        if ($field === 'clarity_project_id') {
+            // অনেকে পুরো কোড বা লিংক পেস্ট করেন, সেখান থেকে ID বের করি
+            if (preg_match('#clarity\.ms/tag/([a-z0-9]{6,20})\b#i', $val, $m) || preg_match('#clarity\.microsoft\.com/projects/view/([a-z0-9]{6,20})\b#i', $val, $m) || preg_match('#["\']script["\']\s*,\s*["\']([a-z0-9]{6,20})["\']#i', $val, $m)) {
+                $val = $m[1];
+            }
+            $val = strtolower($val);
+            if (!preg_match('/^[a-z0-9]{6,20}$/', $val)) {
+                throw new \InvalidArgumentException('Clarity Project ID ছোট হাতের অক্ষর আর সংখ্যা, দেখতে এমন: abc123xyz9');
+            }
         }
         if ($field === 'gtm_container_id') {
             $val = strtoupper($val);
@@ -216,7 +231,7 @@ final class SettingsController
         }
         Activity::log('settings.saved', 'settings', null, ['section' => $section]);
         flash('success', 'সেটিংস সেভ হয়েছে');
-        redirect('/settings', ['tab' => in_array($section, ['steadfast', 'pathao'], true) ? 'couriers' : $section]);
+        redirect('/settings', ['tab' => in_array($section, ['steadfast', 'pathao'], true) ? 'couriers' : (in_array($section, ['ga4-web', 'clarity'], true) ? 'tracking' : $section)]);
     }
 
     /** কুরিয়ার API ঠিকমতো কাজ করছে কি না পরীক্ষা */

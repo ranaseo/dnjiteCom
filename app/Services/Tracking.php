@@ -34,7 +34,7 @@ final class Tracking
         return match ($platform) {
             'meta' => Settings::get($bid, 'meta_pixel_id', '') !== '' && Settings::get($bid, 'meta_capi_token', '') !== '',
             'tiktok' => Settings::get($bid, 'tiktok_pixel_code', '') !== '' && Settings::get($bid, 'tiktok_access_token', '') !== '',
-            'ga4' => Settings::get($bid, 'ga4_measurement_id', '') !== '' && Settings::get($bid, 'ga4_api_secret', '') !== '',
+            'ga4' => Settings::get($bid, 'ga4_on', '1') === '1' && Settings::get($bid, 'ga4_measurement_id', '') !== '' && Settings::get($bid, 'ga4_api_secret', '') !== '',
             default => false,
         };
     }
