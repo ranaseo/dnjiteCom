@@ -20,7 +20,7 @@ final class StoreAdminController
 {
     /** সেকশন => সেভ হওয়া কী */
     private const SECTIONS = [
-        'look' => ['store_tagline', 'store_logo', 'store_favicon', 'store_color', 'store_announcement', 'store_home_title', 'store_footer_text'],
+        'look' => ['store_tagline', 'store_logo', 'store_favicon', 'store_theme', 'store_color', 'store_announcement', 'store_home_title', 'store_footer_text'],
         'delivery' => ['store_delivery_mode', 'store_delivery_flat', 'store_ask_district', 'store_inside_district', 'store_inside_thanas', 'store_delivery_inside', 'store_delivery_outside', 'store_delivery_inside_label', 'store_delivery_outside_label', 'store_free_delivery_over', 'store_block_out_of_stock', 'store_checkout_note', 'store_delivery_notice', 'store_return_policy'],
         'protect' => ['store_dup_block', 'store_dup_hours', 'store_dup_ip', 'store_ip_hourly', 'store_min_fill'],
         'fields' => ['store_note_mode', 'store_note_label'],
@@ -143,7 +143,7 @@ final class StoreAdminController
     private function clean(string $k, string $v): string
     {
         $enums = [
-            'store_delivery_mode' => ['zones', 'flat'], 'store_note_mode' => ['optional', 'required', 'hidden'],
+            'store_theme' => array_keys(StoreService::THEMES), 'store_delivery_mode' => ['zones', 'flat'], 'store_note_mode' => ['optional', 'required', 'hidden'],
             'store_adv_mode' => array_keys(CheckoutRules::ADV_MODES), 'store_adv_scope' => ['all', 'outside'],
         ];
         if (isset($enums[$k])) {

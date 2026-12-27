@@ -17,6 +17,7 @@ final class StoreService
         'store_logo' => '',
         'store_favicon' => '',
         'store_color' => '#047857',
+        'store_theme' => 'classic',
         'store_announcement' => '',
         'store_banners' => '[]',
         'store_home_title' => 'সব পণ্য',
@@ -79,6 +80,16 @@ final class StoreService
         'store_chat_call' => '1',
         'store_chat_message' => '',
         'store_chat_faq' => '[]',
+    ];
+
+    /** স্টোরের ডিজাইন (public/assets/store-themes.css) => নাম, এক লাইনে কেমন */
+    public const THEMES = [
+        'classic' => ['সহজ', 'সাদা কার্ড, সব ধরনের পণ্যে মানায়'],
+        'studio' => ['স্টুডিও', 'বড় ছবি, কম লেখা: পোশাক ও গয়না'],
+        'market' => ['বাজার', 'রঙিন হেডার, ঘন তালিকা: গ্যাজেট ও মুদি'],
+        'soft' => ['নরম', 'হালকা রঙ, গোল কোণ: প্রসাধনী ও শিশু'],
+        'night' => ['রাত', 'কালো পটভূমি: ঘড়ি, পারফিউম, গ্যাজেট'],
+        'paper' => ['কাগজ', 'দাগটানা ছক, বই ও খাবারের দোকান'],
     ];
 
     public static function host(): string

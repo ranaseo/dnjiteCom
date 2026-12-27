@@ -9,6 +9,8 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\View;
 use App\Services\CheckoutRules;
+use App\Services\Coupons;
+use App\Services\Landing;
 use App\Services\OrderService;
 use App\Services\Phone;
 use App\Services\Settings;
@@ -31,6 +33,10 @@ final class StorefrontController
         $this->base = $ctx['base'];
         if ($this->bid) {
             $this->s = StoreService::settings($this->bid);
+            // প্রিভিউ লিংকে ?theme= দিয়ে সেভ করার আগেই ডিজাইন দেখা
+            $try = $ctx['preview'] ? (string) ($req->query['theme'] ?? '') : '';
+            $theme = $try !== '' ? $try : $this->s['store_theme'];
+            $this->s['store_theme'] = isset(StoreService::THEMES[$theme]) ? $theme : 'classic';
         }
     }
 
@@ -41,7 +47,7 @@ final class StorefrontController
         return $this->base . ($path === '/' ? '/' : '/' . ltrim($path, '/')) . ($q ? '?' . http_build_query($q) : '');
     }
 
-    private function render(string $view, array $data = [], int $status = 200): Response
+    private function render(string $view, array $data = [], int $status = 200, string $layout = 'store/layout'): Response
     {
         $common = [
             'b' => $this->b, 's' => $this->s, 'base' => $this->base, 'link' => fn(string $p = '/', array $q = []) => $this->link($p, $q),
@@ -51,11 +57,12 @@ final class StorefrontController
                 'meta' => (string) Settings::get($this->bid, 'meta_pixel_id', ''),
                 'ga4' => (string) Settings::get($this->bid, 'ga4_measurement_id', ''),
                 'tiktok' => (string) Settings::get($this->bid, 'tiktok_pixel_code', ''),
+                'gtm' => (string) Settings::get($this->bid, 'gtm_container_id', ''),
             ],
             'preview' => $this->ctx['preview'],
             'cartKey' => 'cart_' . $this->b['store_slug'],
         ];
-        $body = View::render('store/' . $view, $data + $common, 'store/layout');
+        $body = View::render('store/' . $view, $data + $common, $layout);
         return new Response($body, $status, [
             'Content-Type' => 'text/html; charset=UTF-8',
             'Cache-Control' => 'no-cache',
@@ -148,18 +155,69 @@ final class StorefrontController
         ], $rows)]);
     }
 
-    public function checkoutForm(array $errors = [], array $old = [], int $status = 200): Response
+    /** অর্ডার ফর্মের জন্য যা লাগে (চেকআউট আর ল্যান্ডিং পেজ দুটোতেই) */
+    private function formData(array $errors, array $old): array
     {
         $t = time();
         $geo = StoreService::geo();
-        return $this->render('checkout', [
-            'title' => 'অর্ডার করুন · ' . $this->b['name'],
+        return [
             'errors' => $errors, 'old' => $old,
             'formT' => $t, 'formSig' => self::formSig($this->bid, $t),
             'collectUrl' => url('collect/' . StoreService::publicKey($this->bid)),
             'fields' => StoreService::customFields($this->s),
             'districts' => array_map(fn($d) => $d['thanas'], $geo),
-        ], $status);
+        ];
+    }
+
+    public function checkoutForm(array $errors = [], array $old = [], int $status = 200): Response
+    {
+        return $this->render('checkout', ['title' => 'অর্ডার করুন · ' . $this->b['name'], 'coupons' => Coupons::any($this->bid)] + $this->formData($errors, $old), $status);
+    }
+
+    // ---------------------------------------------------------------- ল্যান্ডিং পেজ
+
+    /** @return array{page:array,product:array,packs:array}|null */
+    private function landingData(string $col, string|int $val, bool $draft = false): ?array
+    {
+        $lp = DB::one("SELECT * FROM landing_pages WHERE business_id = ? AND $col = ?" . ($draft ? '' : ' AND is_published = 1'), [$this->bid, $val]);
+        $p = $lp ? DB::one('SELECT ' . self::PRODUCT_COLS . ', p.sku FROM products p WHERE p.id = ? AND p.business_id = ? AND p.is_active = 1', [$lp['product_id'], $this->bid]) : null;
+        return $p ? ['page' => $lp, 'product' => $p, 'packs' => Landing::packs($lp, $p)] : null;
+    }
+
+    public function landing(string $slug): Response
+    {
+        $d = $this->landingData('slug', $slug, true) ?? throw new HttpError(404);
+        $id = (int) $d['page']['id'];
+        $draft = !(int) $d['page']['is_published'];
+        if ($draft && !hash_equals(Landing::draftKey($id), $this->req->str('draft'))) {
+            throw new HttpError(404);
+        }
+        if (!$draft && !$this->ctx['preview'] && $this->req->method === 'GET') {
+            Landing::countView($id, (string) $this->req->header('user-agent'));
+        }
+        return $this->landingPage($d, [], [], 200);
+    }
+
+    private function landingPage(array $d, array $errors, array $old, int $status): Response
+    {
+        $lp = $d['page'];
+        $images = array_column(array_map(fn($u) => ['u' => (string) $u], Landing::list($lp['images']) ?: (json_decode((string) $d['product']['images'], true) ?: [])), 'u');
+        return $this->render('landing', [
+            'title' => $lp['headline'] . ' · ' . $this->b['name'], 'metaDescription' => mb_substr((string) ($lp['subhead'] ?: strip_tags((string) $d['product']['description'])), 0, 155),
+            'ogImage' => $images[0] ?? '', 'canonical' => $this->link('l/' . rawurlencode((string) $lp['slug'])),
+            'lp' => $lp, 'p' => $d['product'], 'packs' => $d['packs'], 'images' => $images, 'draft' => !(int) $lp['is_published'],
+            'soldOut' => $this->s['store_block_out_of_stock'] === '1' && (int) $d['product']['stock'] <= 0,
+        ] + $this->formData($errors, $old), $status, 'store/landing-layout');
+    }
+
+    /** চেকআউটে "প্রয়োগ" চাপলে; অর্ডার জমার সময় আবার হিসাব হয় */
+    public function couponJson(): Response
+    {
+        $ip = trim(explode(',', (string) ($this->req->header('x-forwarded-for') ?? ($_SERVER['REMOTE_ADDR'] ?? '')))[0]);
+        if (\App\Core\Cache::hit('coupon:' . $this->bid . ':' . $ip, 3600) > 40) {
+            return Response::json(['ok' => false, 'error' => 'অনেকবার চেষ্টা হয়েছে, একটু পরে আবার দিন'], 429);
+        }
+        return Response::json(Coupons::apply($this->bid, $this->req->str('code'), max(0.0, (float) $this->req->str('subtotal'))));
     }
 
     private static function formSig(int $bid, int $t): string
@@ -172,9 +230,12 @@ final class StorefrontController
         $r = $this->req;
         $s = $this->s;
         $fields = StoreService::customFields($s);
+        $landing = $r->int('lp') ? ($this->landingData('id', $r->int('lp')) ?? throw new HttpError(404)) : null;
+        $again = fn(array $errors, array $old, int $status) => $landing ? $this->landingPage($landing, $errors, $old, $status) : $this->checkoutForm($errors, $old, $status);
         $old = ['name' => $r->str('name'), 'phone' => $r->str('phone'), 'address' => $r->str('address'), 'area' => $r->str('area'), 'note' => $r->str('note'),
             'district' => $r->str('district'), 'thana' => $r->str('thana'), 'adv_method' => $r->str('adv_method'), 'adv_sender' => $r->str('adv_sender'),
-            'adv_trx' => strtoupper(preg_replace('/\s+/', '', $r->str('adv_trx')) ?? ''), 'again' => $r->str('again')];
+            'adv_trx' => strtoupper(preg_replace('/\s+/', '', $r->str('adv_trx')) ?? ''), 'again' => $r->str('again'),
+            'coupon' => $landing ? '' : Coupons::normalize($r->str('coupon')), 'pack' => $r->int('pack')];
         foreach ($fields as $f) {
             $old[$f['key']] = $r->str($f['key']);
         }
@@ -183,7 +244,7 @@ final class StorefrontController
         $origin = (string) ($r->header('origin') ?? $r->header('referer') ?? '');
         $sameSite = $origin === '' || (parse_url($origin, PHP_URL_HOST) === parse_url($this->base, PHP_URL_HOST) && parse_url($origin, PHP_URL_PORT) === parse_url($this->base, PHP_URL_PORT));
         if ($r->str('website') !== '' || !hash_equals(self::formSig($this->bid, $t), $r->str('sig')) || time() - $t > 86400 || !$sameSite) {
-            return $this->checkoutForm(['পেজটা পুরোনো হয়ে গেছে — আবার চেষ্টা করুন।'], $old, 419);
+            return $again(['পেজটা পুরোনো হয়ে গেছে — আবার চেষ্টা করুন।'], $old, 419);
         }
         $ip = trim(explode(',', (string) ($r->header('x-forwarded-for') ?? ($_SERVER['REMOTE_ADDR'] ?? '')))[0]);
         $device = preg_replace('/[^A-Za-z0-9_-]/', '', $r->str('device')) ?? '';
@@ -231,12 +292,25 @@ final class StorefrontController
             }
         }
         $qty = array_slice($qty, 0, 30, true);
-        if (!$qty) {
-            $errors[] = 'কার্টে কোনো পণ্য নেই';
-        }
         $items = [];
         $subtotal = 0.0;
-        if ($qty) {
+        $discount = 0.0;
+        $pack = $landing ? ($landing['packs'][$old['pack']] ?? null) : null;
+        if ($landing && !$pack) {
+            $errors[] = 'কয়টা নেবেন বাছাই করুন';
+        } elseif (!$landing && !$qty) {
+            $errors[] = 'কার্টে কোনো পণ্য নেই';
+        }
+        if ($pack) {
+            $lpProduct = $landing['product'];
+            if ($s['store_block_out_of_stock'] === '1' && (int) $lpProduct['stock'] < $pack['qty']) {
+                $errors[] = sprintf('"%s" স্টকে %dটা আছে', $lpProduct['name'], max(0, (int) $lpProduct['stock']));
+            }
+            $unit = Landing::unit($pack);
+            $items[] = ['product_id' => (int) $lpProduct['id'], 'name' => $lpProduct['name'], 'qty' => $pack['qty'], 'price' => $unit['price']];
+            $discount = $unit['discount'];
+            $subtotal = $pack['price'];
+        } elseif ($qty && !$landing) {
             $rows = DB::all('SELECT ' . self::PRODUCT_COLS . ' FROM products p WHERE ' . $this->publishedWhere() . ' AND p.id IN (' . implode(',', array_fill(0, count($qty), '?')) . ')', array_merge([$this->bid], array_keys($qty)));
             foreach ($rows as $p) {
                 $n = $qty[(int) $p['id']];
@@ -252,7 +326,18 @@ final class StorefrontController
             }
         }
         $delivery = $area ? CheckoutRules::deliveryCharge($s, $area, $subtotal) : 0.0;
-        $advance = $area ? CheckoutRules::advanceAmount($s, $area, $subtotal, $delivery) : 0.0;
+        $coupon = null;
+        if ($old['coupon'] !== '' && $items) {
+            $coupon = Coupons::apply($this->bid, $old['coupon'], $subtotal, $phone);
+            if (!$coupon['ok']) {
+                $errors[] = $coupon['error'];
+            } else {
+                $discount += $coupon['discount'];
+                $delivery = $coupon['free_delivery'] ? 0.0 : $delivery;
+            }
+        }
+        $payable = $subtotal - ($coupon['discount'] ?? 0.0);
+        $advance = $area ? CheckoutRules::advanceAmount($s, $area, $payable, $delivery) : 0.0;
         if ($advance > 0 && !$errors) {
             $methods = array_filter(['bkash' => $s['store_bkash'], 'nagad' => $s['store_nagad']]);
             if (!isset($methods[$old['adv_method']])) {
@@ -264,18 +349,24 @@ final class StorefrontController
             }
         }
         if ($errors) {
-            return $this->checkoutForm($errors, $old, 422);
+            return $again($errors, $old, 422);
         }
         $guard = CheckoutRules::protect($this->bid, $s, $phone, $device, $ip, $t, $old['again']);
         if ($guard['block']) {
-            return $this->checkoutForm([$guard['block']], $old, 429);
+            return $again([$guard['block']], $old, 429);
         }
 
         $address = $old['address'];
         if ($askDistrict && $area !== null) {
             $address = trim($address, " ,") . ', ' . $old['thana'] . ', ' . $old['district'];
         }
-        $noteLines = ['অনলাইন স্টোর · ' . CheckoutRules::areaLabel($s, $area)];
+        $noteLines = [($landing ? 'ল্যান্ডিং পেজ: ' . $landing['page']['title'] : 'অনলাইন স্টোর') . ' · ' . CheckoutRules::areaLabel($s, $area)];
+        if ($pack) {
+            $noteLines[] = 'প্যাক: ' . $pack['label'];
+        }
+        if ($coupon) {
+            $noteLines[] = 'কুপন: ' . $coupon['code'];
+        }
         if ($old['note'] !== '' && $s['store_note_mode'] !== 'hidden') {
             $noteLines[] = ($s['store_note_label'] ?: 'নোট') . ': ' . mb_substr($old['note'], 0, 500);
         }
@@ -288,6 +379,7 @@ final class StorefrontController
             'recipient_phone' => $phone,
             'recipient_address' => mb_substr($address, 0, 500),
             'delivery_charge' => $delivery,
+            'discount' => $discount,
             'note' => implode("\n", $noteLines),
         ], $items, 'website');
         $token = random_token(18);
@@ -297,6 +389,7 @@ final class StorefrontController
             'adv_method' => $advance > 0 ? $old['adv_method'] : null, 'adv_trx' => $advance > 0 ? $old['adv_trx'] : null,
             'adv_sender' => $advance > 0 ? (Phone::normalize($old['adv_sender']) ?? null) : null,
             'adv_amount' => $advance, 'adv_status' => $advance > 0 ? 'pending' : null,
+            'coupon_code' => $coupon['code'] ?? null, 'landing_id' => $landing['page']['id'] ?? null,
         ], ['id' => $orderId]);
         return new Response('', 303, ['Location' => $this->link('order/' . $token)]);
     }

@@ -1,0 +1,62 @@
+/* স্টোরের ডিজাইন। Tailwind-এর layer-এর বাইরে, তাই এগুলোই জেতে। প্রতিটা theme একই HTML-এর আলাদা চেহারা */
+
+/* স্টুডিও: ছবি বড়, বর্ডার নেই, নাম আর দাম ছবির নিচে */
+[data-theme="studio"] { background: #fff; }
+[data-theme="studio"] :is(.card, .btn, .input, main .rounded-2xl) { border-radius: 0; }
+[data-theme="studio"] .card { border: 0; box-shadow: none; background: transparent; }
+[data-theme="studio"] main .grid > .group .aspect-square { aspect-ratio: 3 / 4; }
+[data-theme="studio"] main .grid > .group > .p-3 { padding: 12px 0 20px; }
+[data-theme="studio"] main .grid > .group .text-brand { color: #111; font-weight: 500; }
+[data-theme="studio"] main .grid > .group .btn-brand { background: transparent; color: #111; border: 0; border-bottom: 1px solid #111; padding: 4px 0; width: fit-content; }
+[data-theme="studio"] main .gap-3 { column-gap: 20px; }
+[data-theme="studio"] form.grid .card, [data-theme="studio"] .max-w-xl .card { border: 1px solid #ddd; }
+
+/* বাজার: ব্র্যান্ড রঙের হেডার, ঘন তালিকা, বড় দাম */
+[data-theme="market"] { background: #f1f2f4; }
+[data-theme="market"] header { background: var(--brand); border: 0; }
+[data-theme="market"] header :is(a, .text-brand) { color: #fff; }
+[data-theme="market"] header :is(.btn, a.btn) { background: transparent; color: #fff; }
+[data-theme="market"] header .btn-brand { background: #1b1b1b; }
+[data-theme="market"] header nav { background: color-mix(in srgb, var(--brand) 80%, #000); }
+[data-theme="market"] .card { border-radius: 4px; box-shadow: none; }
+[data-theme="market"] :is(.btn, .input) { border-radius: 4px; }
+[data-theme="market"] main .rounded-2xl { border-radius: 4px; }
+[data-theme="market"] main .grid > .group .text-brand { font-size: 1.25rem; font-weight: 700; }
+[data-theme="market"] main .grid.gap-3 { gap: 8px; }
+@media (min-width: 1024px) { [data-theme="market"] main .grid.lg\:grid-cols-4 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+/* নরম: ব্র্যান্ড রঙের হালকা আভা, গোল কোণ */
+[data-theme="soft"] { background: color-mix(in srgb, var(--brand) 6%, #fff); }
+[data-theme="soft"] :is(header, footer) { background: transparent; border: 0; }
+[data-theme="soft"] header { background: color-mix(in srgb, var(--brand) 6%, #fff); }
+[data-theme="soft"] .card { border: 0; border-radius: 24px; box-shadow: none; }
+[data-theme="soft"] :is(.btn, .input) { border-radius: 999px; }
+[data-theme="soft"] textarea.input { border-radius: 20px; }
+[data-theme="soft"] main .rounded-2xl { border-radius: 32px; }
+[data-theme="soft"] main .grid > .group > .p-3 { padding: 14px 16px 16px; }
+[data-theme="soft"] .bg-slate-100 { background: color-mix(in srgb, var(--brand) 9%, #fff); }
+
+/* রাত */
+[data-theme="night"] { color-scheme: dark; background: #111214; color: #ececea; }
+[data-theme="night"] :is(header, footer, .card, header nav) { background: #1a1b1e; border-color: #303236; box-shadow: none; }
+[data-theme="night"] :is(.text-slate-900, .text-slate-800, .text-slate-700, h1, h2) { color: #f3f3f1; }
+[data-theme="night"] :is(.text-slate-600, .text-slate-500, .text-slate-400, .label) { color: #b2b4b8; }
+[data-theme="night"] .text-brand { color: color-mix(in srgb, var(--brand) 50%, #fff); }
+[data-theme="night"] .input { background: #111214; color: #f3f3f1; border-color: #46494f; }
+[data-theme="night"] .btn:not(.btn-brand) { background: #232529; color: #f3f3f1; border-color: #3b3e44; }
+[data-theme="night"] :is(.bg-slate-100, .bg-white) { background: #232529; }
+[data-theme="night"] :is(.border-slate-100, .border-slate-200, .border-slate-300) { border-color: #3b3e44; }
+[data-theme="night"] [data-chat-panel] :is(.bg-white) { background: #1a1b1e; }
+[data-theme="night"] :is(.bg-sky-50, .bg-pink-50\/60, .bg-rose-50, .bg-amber-50) { color: #1b1b1b; }
+[data-theme="night"] :is(.bg-sky-50, .bg-pink-50\/60, .bg-rose-50, .bg-amber-50) :is(.text-slate-700, .text-slate-600, .label) { color: #333; }
+[data-theme="night"] .bg-pink-50\/60 { background: #fbe9f1; }
+
+/* কাগজ: দাগটানা ছক, একটার গায়ে আরেকটা */
+[data-theme="paper"] { background: #fbfbf8; color: #20221d; }
+[data-theme="paper"] :is(header, footer) { background: #fbfbf8; border-color: #20221d; }
+[data-theme="paper"] .card { background: transparent; border: 1px solid #20221d; border-radius: 0; box-shadow: none; }
+[data-theme="paper"] :is(.btn, .input, main .rounded-2xl) { border-radius: 0; }
+[data-theme="paper"] :is(.btn:not(.btn-brand), .input) { border-color: #20221d; background: transparent; }
+[data-theme="paper"] main .grid:has(> .group) { gap: 0; padding: 0 1px 1px 0; }
+[data-theme="paper"] main .grid > .group { margin: 0 -1px -1px 0; }
+[data-theme="paper"] main .grid > .group .aspect-square { border-bottom: 1px solid #20221d; background: #f0f0ea; }

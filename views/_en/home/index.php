@@ -52,7 +52,7 @@ $history = [
   <div class="wrap top-in">
     <a class="brand" href="<?= e(url('/')) ?>"><span class="mark">D</span>DNJ IT eCom</a>
     <nav class="nav" aria-label="Page sections">
-      <a href="#fraud">Fraud check</a><a href="#profit">Profit calculator</a><a href="#panel">What's in the panel</a>
+      <a href="#fraud">Fraud check</a><a href="#profit">Profit calculator</a><?php if ($plans): ?><a href="#price">Price</a><?php endif; ?><a href="#panel">What's in the panel</a>
     </nav>
     <form action="<?= e(url('lang')) ?>" method="post" class="lang" aria-label="Language"><?= csrf_field() ?>
       <button name="lang" value="bn" <?= $en ? '' : 'aria-current="true"' ?>>বাংলা</button><button name="lang" value="en" <?= $en ? 'aria-current="true"' : '' ?>>English</button>
@@ -152,13 +152,39 @@ $history = [
       <div><dt>Orders</dt><dd>Orders from Facebook, phone and your WooCommerce website in one list. It warns you when the same number orders twice, and keeps the number of anyone who leaves the checkout.</dd></div>
       <div><dt>Courier</dt><dd>Book many parcels at once with Steadfast and Pathao, print labels, and get delivery status updates automatically.</dd></div>
       <div><dt>Money</dt><dd>Upload the courier's payment sheet to see which parcels are unpaid or short. Ad spend in dollars is converted to taka too.</dd></div>
-      <div><dt>Your own online store</dt><dd>A shop on your own domain with cash on delivery checkout, and bKash or Nagad advances to cut fake orders.</dd></div>
+      <div><dt>Your own online store</dt><dd>A shop on your own domain with cash-on-delivery checkout, and bKash or Nagad advance payment to cut fake orders. Six designs and coupons included.</dd></div>
+      <div><dt>Landing pages</dt><dd>One-product sales pages for your ads, with the order form on the page. See how many people visited each one and how many ordered.</dd></div>
+      <div><dt>Ad tracking</dt><dd>Delivered sales are reported to Meta, TikTok and Google, so your ads look for real buyers.</dd></div>
       <div><dt>Stock & returns</dt><dd>Stock goes down with each order. Returned items go back into stock only after you count them.</dd></div>
       <div><dt>Team</dt><dd>Separate permissions for moderators, packers and accountants. Several shops under one login.</dd></div>
     </dl>
     <p class="soon">Draft orders straight from Messenger will open to all sellers once Meta approves it. Pasting a message to create an order works today.</p>
   </div>
 </section>
+
+<?php if ($plans): ?>
+<section class="price" id="price">
+  <div class="wrap">
+    <h2>What it costs per month</h2>
+    <p class="price-lead"><?php if ($trial > 0): ?>The first <?= bn($trial) ?> days are free, with nothing to pay up front. <?php endif; ?>Hosting and SSL are included. Connect your own domain if you have one; if not, your shop runs on our address.</p>
+    <div class="tags n<?= count($plans) ?>">
+      <?php foreach ($plans as $p): ?>
+      <div class="tag">
+        <h3><?= te($p['name']) ?></h3><p><?= te($p['tagline']) ?></p>
+        <div class="tag-amt"><b><?= money($p['month']) ?></b> <span>per month</span></div>
+        <?php if ($p['year'] > 0): ?><p class="tag-year">Paid yearly: <?= money($p['year']) ?></p><?php endif; ?>
+        <ul>
+          <?php foreach (App\Services\Plans::LIMITS as $l => $label): if ($p[$l] === 0) continue; ?><li><?= $p[$l] === null ? 'Unlimited' : bn($p[$l]) . '' ?> <?= te($label) ?></li><?php endforeach; ?>
+          <?php foreach (App\Services\Plans::FEATURES as $f => $label): if (in_array($f, $p['features'], true)): ?><li><?= te($label) ?></li><?php endif; endforeach; ?>
+        </ul>
+      </div>
+      <?php endforeach; ?>
+    </div>
+    <p class="price-foot">Every plan has orders, courier booking, COD matching, the online store and pixels. There is no limit on orders and no commission on sales.</p>
+    <?php if ($canRegister): ?><a class="btn btn-deep" href="<?= e(url('register')) ?>">Create an account</a><?php endif; ?>
+  </div>
+</section>
+<?php endif; ?>
 
 <section class="end">
   <div class="wrap end-in">

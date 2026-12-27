@@ -7,6 +7,7 @@ use App\Core\Auth;
 use App\Core\Middleware;
 use App\Core\Request;
 use App\Services\OrderParser;
+use App\Services\Plans;
 
 /** app.dnjit.com-এর প্রথম পাতা: লগইন করা থাকলে ড্যাশবোর্ড, নইলে পরিচিতি পাতা */
 final class HomeController
@@ -25,6 +26,7 @@ final class HomeController
             return (new DashboardController())->index($req);
         }
         $samples = array_map(fn(string $m) => ['text' => $m, 'order' => OrderParser::parse($m)], self::SAMPLES);
-        return view('home/index', ['samples' => $samples, 'canRegister' => AuthController::registrationOpen()], null);
+        return view('home/index', ['samples' => $samples, 'canRegister' => AuthController::registrationOpen(),
+            'plans' => Plans::billingOn() ? Plans::onSale() : [], 'trial' => Plans::trialDays()], null);
     }
 }

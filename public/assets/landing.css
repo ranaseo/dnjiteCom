@@ -1,0 +1,105 @@
+/* ল্যান্ডিং পেজ: বিজ্ঞাপন থেকে আসা মোবাইলের জন্য আগে। রঙ আসে --brand থেকে */
+@font-face { font-family: "Anek Bangla"; font-weight: 800; font-display: swap; src: url("fonts/anek-bangla-bengali-800-normal.woff2") format("woff2"); unicode-range: U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC; }
+@font-face { font-family: "Anek Bangla"; font-weight: 800; font-display: swap; src: url("fonts/anek-bangla-latin-800-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+html { scroll-behavior: smooth; scroll-padding-top: 12px; }
+.lp { --bg: #fff; --ink: #1b1b1b; --soft: #5b5b5b; --line: #dedede; --tint: color-mix(in srgb, var(--brand) 7%, var(--bg)); --field: #fff; --price: color-mix(in srgb, var(--brand) 82%, #000);
+  background: var(--bg); color: var(--ink); font-size: 17px; line-height: 1.7; padding-bottom: 76px; }
+.lp-night { color-scheme: dark; --bg: #101113; --ink: #f2f2f0; --soft: #b3b4b6; --line: #34363a; --field: #1a1c1f; --tint: #181a1d; --price: color-mix(in srgb, var(--brand) 55%, #fff); }
+.lp-wrap { width: min(1060px, 100% - 32px); margin-inline: auto; }
+.lp h1, .lp h2, .lp-price b, .lp-total { font-family: "Anek Bangla", "Noto Sans Bengali", sans-serif; font-weight: 800; word-spacing: .06em; text-wrap: balance; }
+.lp h1 { font-size: clamp(2rem, 1.35rem + 3vw, 3.4rem); line-height: 1.24; }
+.lp h2 { font-size: clamp(1.5rem, 1.2rem + 1.3vw, 2.1rem); line-height: 1.3; }
+.lp s { color: var(--soft); font-weight: 400; }
+.lp-draft { background: #ffe9a8; color: #4b3500; text-align: center; font-size: 14px; padding: 6px 16px; }
+.lp-notice { background: var(--brand); color: var(--on); text-align: center; font-weight: 600; padding: 8px 16px; line-height: 1.5; }
+.lp-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 64px; }
+.lp-top img { height: 38px; width: auto; max-width: 180px; object-fit: contain; }
+.lp-top b { font-size: 1.15rem; }
+.lp-top a { color: inherit; font-weight: 600; font-size: .95rem; white-space: nowrap; }
+
+.lp-hero > .lp-wrap { display: grid; gap: 24px; padding-bottom: 40px; }
+.lp-media img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; background: var(--tint); }
+.lp-video { aspect-ratio: 16 / 9; background: #000; border-radius: 4px; overflow: hidden; }
+.lp-video.is-tall { aspect-ratio: 9 / 16; max-height: 76vh; margin-inline: auto; }
+.lp-video iframe { width: 100%; height: 100%; border: 0; }
+.lp-sub { margin-top: 12px; color: var(--soft); max-width: 34em; }
+.lp-price { margin-top: 18px; line-height: 1.2; }
+.lp-price b { font-size: clamp(2.4rem, 1.8rem + 2.4vw, 3.4rem); color: var(--price); margin-right: 10px; }
+.lp-price s { font-size: 1.25rem; }
+.lp-btn { display: block; width: 100%; margin-top: 18px; padding: 15px 28px; background: var(--brand); color: var(--on); border: 0; border-radius: 4px; font-weight: 700; font-size: 1.15rem; line-height: 1.4; text-align: center; cursor: pointer; }
+.lp-btn:hover { color: var(--on); filter: brightness(.93); }
+.lp-btn:disabled { opacity: .5; cursor: not-allowed; }
+.lp :focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 60%, var(--ink)); outline-offset: 2px; }
+.lp-note { margin-top: 12px; font-size: .95rem; color: var(--soft); }
+.lp-sold { margin-top: 18px; font-weight: 700; }
+
+.lp-sec { padding: 28px 0; }
+.lp-sec h2 { margin-bottom: 18px; }
+.lp-points { display: grid; border-top: 1px solid var(--line); }
+.lp-points li { padding: 14px 0 14px 36px; border-bottom: 1px solid var(--line); position: relative; font-weight: 500; }
+.lp-points li::before { content: ""; position: absolute; left: 4px; top: 21px; width: 18px; height: 9px; border-left: 3px solid var(--price); border-bottom: 3px solid var(--price); transform: rotate(-45deg); }
+.lp-gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lp-gallery.n1 { grid-template-columns: 1fr; max-width: 720px; }
+.lp-gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--tint); border-radius: 4px; }
+.lp-gallery.n1 img { aspect-ratio: auto; }
+.lp-body { max-width: 720px; }
+.lp-reviews { display: grid; gap: 24px; }
+.lp-reviews figure { break-inside: avoid; }
+.lp-reviews img { width: 100%; border-radius: 4px; border: 1px solid var(--line); margin-bottom: 10px; }
+.lp-reviews blockquote { background: var(--tint); padding: 14px 16px; border-radius: 4px 16px 16px 16px; }
+.lp-reviews figcaption { margin-top: 6px; font-weight: 600; font-size: .95rem; }
+.lp-faq { max-width: 720px; }
+.lp-faq details { border-top: 1px solid var(--line); }
+.lp-faq details:last-child { border-bottom: 1px solid var(--line); }
+.lp-faq summary { padding: 14px 0; font-weight: 600; cursor: pointer; }
+.lp-faq p { padding: 0 0 16px; color: var(--soft); }
+
+.lp-order { background: var(--tint); padding: 40px 0 48px; margin-top: 28px; }
+.lp-order > .lp-wrap { max-width: 620px; }
+.lp-form { margin-top: 20px; display: grid; gap: 20px; }
+.lp-form .label { font-size: 1rem; color: var(--ink); }
+.lp-form .input { font-size: 1.05rem; padding: 12px 14px; border-radius: 4px; background-color: var(--field); color: var(--ink); border-color: color-mix(in srgb, var(--ink) 34%, var(--bg)); }
+.lp-form .hint, .lp-form .text-slate-500, .lp-form .text-slate-600, .lp-form .text-slate-700 { color: var(--soft); }
+.lp-errors { background: #fdecec; color: #8c1616; padding: 12px 16px; border-radius: 4px; font-weight: 500; }
+.lp-packs { display: grid; gap: 8px; border: 0; }
+.lp-packs.is-one { display: none; }
+.lp-packs label { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; background: var(--field); border: 2px solid var(--line); border-radius: 4px; padding: 13px 14px; cursor: pointer; font-weight: 600; line-height: 1.4; }
+.lp-packs label:has(:checked) { border-color: var(--brand); }
+.lp-packs input { width: 20px; height: 20px; accent-color: var(--brand); }
+.lp-pk { text-align: right; } .lp-pk s { display: block; font-size: .85rem; }
+.lp-sum { border-top: 2px solid var(--ink); padding-top: 12px; display: grid; gap: 4px; }
+.lp-sum > div:not(.hidden) { display: flex; justify-content: space-between; gap: 16px; }
+.lp-item { font-weight: 600; }
+.lp-total { font-size: 1.6rem; line-height: 1.4; }
+.lp-form .lp-btn { margin: 0; }
+.lp-policy { font-size: .92rem; color: var(--soft); } .lp-policy summary { cursor: pointer; }
+.lp-foot { padding: 28px 0 40px; font-size: .92rem; color: var(--soft); }
+.lp-foot .lp-wrap { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: baseline; }
+.lp-foot b { color: var(--ink); } .lp-foot nav { display: flex; flex-wrap: wrap; gap: 4px 16px; } .lp-foot a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* মোবাইলে নিচে লেগে থাকা অর্ডার-বার; ফর্ম দেখা গেলে সরে যায় */
+.lp-bar { position: fixed; inset: auto 0 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); transition: transform .2s; }
+.lp-bar.is-off { transform: translateY(110%); visibility: hidden; }
+.lp-bar span { line-height: 1.2; } .lp-bar b { font-size: 1.35rem; color: var(--price); } .lp-bar s { font-size: .9rem; }
+.lp-bar .lp-btn { width: auto; margin: 0; padding: 12px 26px; font-size: 1.05rem; }
+
+/* গাঢ় রঙের: পুরো হিরো ব্র্যান্ড রঙে */
+.lp-bold .lp-top, .lp-bold .lp-hero { background: var(--brand); color: var(--on); }
+.lp-bold .lp-top { width: 100%; padding-inline: max(16px, (100% - 1060px) / 2); }
+.lp-bold .lp-notice { background: color-mix(in srgb, var(--brand) 72%, #000); color: #fff; }
+.lp-bold .lp-hero :is(.lp-sub, .lp-note, s, .lp-price b) { color: inherit; }
+.lp-bold .lp-hero s { opacity: .75; }
+.lp-bold .lp-hero .lp-btn { background: var(--on); color: var(--brand); }
+.lp-bold .lp-sec:first-of-type { padding-top: 40px; }
+
+@media (min-width: 820px) {
+  .lp { padding-bottom: 0; }
+  .lp-bar { display: none; }
+  .lp-hero > .lp-wrap { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: 56px; align-items: center; padding: 16px 0 56px; }
+  .lp-hero .lp-btn { width: auto; display: inline-block; min-width: 260px; }
+  .lp-points { grid-template-columns: 1fr 1fr; column-gap: 48px; }
+  .lp-gallery.n3, .lp-gallery.n4 { grid-template-columns: repeat(3, 1fr); }
+  .lp-reviews { display: block; columns: 3; column-gap: 24px; } .lp-reviews figure { margin-bottom: 24px; }
+  .lp-form { background: var(--bg); padding: 28px; border: 1px solid var(--line); border-radius: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .lp-bar { transition: none; } }

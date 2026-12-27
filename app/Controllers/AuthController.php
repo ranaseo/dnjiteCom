@@ -8,6 +8,7 @@ use App\Core\DB;
 use App\Core\Request;
 use App\Services\Activity;
 use App\Services\Phone;
+use App\Services\Plans;
 use App\Services\Telegram;
 
 final class AuthController
@@ -116,7 +117,7 @@ final class AuthController
                 'password' => password_hash($password, PASSWORD_DEFAULT),
                 'is_super_admin' => $first ? 1 : 0, 'created_at' => now(), 'updated_at' => now(),
             ]);
-            $bid = DB::insert('businesses', ['name' => $shop, 'phone' => $phone, 'status' => $pending ? 'pending' : 'active', 'webhook_token' => random_token(24), 'created_at' => now(), 'updated_at' => now()]);
+            $bid = DB::insert('businesses', ['name' => $shop, 'phone' => $phone, 'status' => $pending ? 'pending' : 'active', 'plan' => $first ? 'free' : 'trial', 'plan_expires_at' => $first ? null : Plans::trialEnds(), 'webhook_token' => random_token(24), 'created_at' => now(), 'updated_at' => now()]);
             DB::insert('business_user', ['business_id' => $bid, 'user_id' => $uid, 'role' => 'owner', 'created_at' => now()]);
             return $uid;
         });
@@ -137,7 +138,7 @@ final class AuthController
             Auth::switchBusiness((int) $list[0]['id']); // অনুমোদন পাওয়ার পর রিফ্রেশ করলেই ঢুকে যায়
             redirect('/');
         }
-        $waiting = $list ? null : DB::one("SELECT b.name, b.status FROM businesses b JOIN business_user bu ON bu.business_id = b.id WHERE bu.user_id = ? AND bu.role = 'owner' AND b.status IN ('pending','rejected') ORDER BY b.id DESC LIMIT 1", [Auth::id()]);
+        $waiting = $list ? null : DB::one("SELECT b.name, b.status FROM businesses b JOIN business_user bu ON bu.business_id = b.id WHERE bu.user_id = ? AND bu.role = 'owner' AND b.status IN ('pending','rejected','suspended') ORDER BY b.id DESC LIMIT 1", [Auth::id()]);
         return view('auth/select-business', ['businesses' => $list, 'waiting' => $waiting], 'layouts/guest');
     }
 
@@ -155,7 +156,9 @@ final class AuthController
         if ($name === '') {
             throw new \InvalidArgumentException('দোকানের নাম দিন');
         }
-        $bid = DB::insert('businesses', ['name' => mb_substr($name, 0, 150), 'phone' => Auth::user()['phone'], 'webhook_token' => random_token(24), 'created_at' => now(), 'updated_at' => now()]);
+        // প্ল্যাটফর্ম মালিকের দোকান ফ্রি; সেলারের দ্বিতীয় দোকানে আবার ট্রায়াল নেই (নইলে বারবার দোকান খুলে ফ্রি চালানো যেত)
+        $plan = Auth::isPlatformAdmin() ? ['plan' => 'free', 'plan_expires_at' => null] : ['plan' => 'trial', 'plan_expires_at' => now()];
+        $bid = DB::insert('businesses', $plan + ['name' => mb_substr($name, 0, 150), 'phone' => Auth::user()['phone'], 'webhook_token' => random_token(24), 'created_at' => now(), 'updated_at' => now()]);
         DB::insert('business_user', ['business_id' => $bid, 'user_id' => $uid, 'role' => 'owner', 'created_at' => now()]);
         Auth::switchBusiness($bid);
         flash('success', $name . ' খোলা হয়েছে। এই দোকানের কুরিয়ার API আলাদা করে সেটিংসে দিন।');

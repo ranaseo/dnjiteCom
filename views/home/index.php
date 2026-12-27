@@ -52,7 +52,7 @@ $history = [
   <div class="wrap top-in">
     <a class="brand" href="<?= e(url('/')) ?>"><span class="mark">D</span>DNJ IT eCom</a>
     <nav class="nav" aria-label="পাতার অংশ">
-      <a href="#fraud">ফ্রড চেক</a><a href="#profit">লাভের হিসাব</a><a href="#panel">প্যানেলে যা আছে</a>
+      <a href="#fraud">ফ্রড চেক</a><a href="#profit">লাভের হিসাব</a><?php if ($plans): ?><a href="#price">দাম</a><?php endif; ?><a href="#panel">প্যানেলে যা আছে</a>
     </nav>
     <form action="<?= e(url('lang')) ?>" method="post" class="lang" aria-label="ভাষা"><?= csrf_field() ?>
       <button name="lang" value="bn" <?= $en ? '' : 'aria-current="true"' ?>>বাংলা</button><button name="lang" value="en" <?= $en ? 'aria-current="true"' : '' ?>>English</button>
@@ -152,13 +152,39 @@ $history = [
       <div><dt>অর্ডার</dt><dd>ফেসবুক, ফোন আর WooCommerce ওয়েবসাইটের অর্ডার এক তালিকায়। একই নম্বরে দুবার অর্ডার হলে সতর্ক করে। চেকআউটে নম্বর দিয়ে চলে গেলে সেটাও ধরা থাকে।</dd></div>
       <div><dt>কুরিয়ার</dt><dd>Steadfast ও Pathao-তে একসাথে অনেক পার্সেল বুক, লেবেল প্রিন্ট, আর ডেলিভারির অবস্থা নিজে থেকে আপডেট।</dd></div>
       <div><dt>টাকা</dt><dd>কুরিয়ারের পেমেন্ট শিট আপলোড করলে কোন পার্সেলের টাকা আসেনি বা কম এসেছে দেখিয়ে দেয়। ডলারের বিজ্ঞাপন খরচও টাকায় হিসাব হয়।</dd></div>
-      <div><dt>নিজের অনলাইন স্টোর</dt><dd>নিজের ডোমেইনে দোকান, ক্যাশ অন ডেলিভারি চেকআউট, আর ভুয়া অর্ডার কমাতে bKash বা Nagad-এ অগ্রিম।</dd></div>
+      <div><dt>নিজের অনলাইন স্টোর</dt><dd>নিজের ডোমেইনে দোকান, ক্যাশ অন ডেলিভারি চেকআউট, আর ভুয়া অর্ডার কমাতে bKash বা Nagad-এ অগ্রিম। ছয়টা ডিজাইন আর কুপন আছে।</dd></div>
+      <div><dt>ল্যান্ডিং পেজ</dt><dd>বিজ্ঞাপনের জন্য এক পণ্যের বিক্রির পাতা, সাথেই অর্ডার ফর্ম। কোন পাতায় কতজন এসে কতজন অর্ডার করল দেখা যায়।</dd></div>
+      <div><dt>বিজ্ঞাপনের হিসাব</dt><dd>Meta, TikTok আর Google-এ ডেলিভারি হওয়া বিক্রির খবর যায়, যাতে বিজ্ঞাপন আসল ক্রেতা খোঁজে।</dd></div>
       <div><dt>স্টক ও রিটার্ন</dt><dd>অর্ডারের সাথে স্টক কমে। ফেরত আসা পণ্য গুনে নিলে তবেই স্টকে যোগ হয়।</dd></div>
       <div><dt>টিম</dt><dd>মডারেটর, প্যাকার আর হিসাবরক্ষকের আলাদা অনুমতি। এক লগইনে একাধিক দোকান।</dd></div>
     </dl>
     <p class="soon">মেসেঞ্জার থেকে নিজে নিজে খসড়া অর্ডার আসার সুবিধাটা Meta-র অনুমোদন পেলে সব সেলারের জন্য চালু হবে। মেসেজ পেস্ট করে অর্ডার নেওয়া এখনই চলে।</p>
   </div>
 </section>
+
+<?php if ($plans): ?>
+<section class="price" id="price">
+  <div class="wrap">
+    <h2>মাসে কত লাগে</h2>
+    <p class="price-lead"><?php if ($trial > 0): ?>প্রথম <?= bn($trial) ?> দিন ফ্রি, আগে টাকা দিতে হয় না। <?php endif; ?>হোস্টিং আর SSL দামের মধ্যেই। নিজের ডোমেইন থাকলে যুক্ত করবেন, না থাকলে আমাদের ঠিকানাতেই দোকান চলবে।</p>
+    <div class="tags n<?= count($plans) ?>">
+      <?php foreach ($plans as $p): ?>
+      <div class="tag">
+        <h3><?= e($p['name']) ?></h3><p><?= e($p['tagline']) ?></p>
+        <div class="tag-amt"><b><?= money($p['month']) ?></b> <span>প্রতি মাসে</span></div>
+        <?php if ($p['year'] > 0): ?><p class="tag-year">বছরে একবারে দিলে <?= money($p['year']) ?></p><?php endif; ?>
+        <ul>
+          <?php foreach (App\Services\Plans::LIMITS as $l => $label): if ($p[$l] === 0) continue; ?><li><?= $p[$l] === null ? 'যত খুশি' : bn($p[$l]) . 'টা' ?> <?= e($label) ?></li><?php endforeach; ?>
+          <?php foreach (App\Services\Plans::FEATURES as $f => $label): if (in_array($f, $p['features'], true)): ?><li><?= e($label) ?></li><?php endif; endforeach; ?>
+        </ul>
+      </div>
+      <?php endforeach; ?>
+    </div>
+    <p class="price-foot">সব প্ল্যানে অর্ডার, কুরিয়ার বুকিং, COD মেলানো, অনলাইন স্টোর আর পিক্সেল আছে। অর্ডারের সংখ্যায় কোনো সীমা নেই, বিক্রি থেকে কমিশনও কাটা হয় না।</p>
+    <?php if ($canRegister): ?><a class="btn btn-deep" href="<?= e(url('register')) ?>">নতুন অ্যাকাউন্ট খুলুন</a><?php endif; ?>
+  </div>
+</section>
+<?php endif; ?>
 
 <section class="end">
   <div class="wrap end-in">

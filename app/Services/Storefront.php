@@ -60,7 +60,7 @@ final class Storefront
             if (!$ctx['business']) {
                 return $c->notFoundStore();
             }
-            if (!(int) $ctx['business']['store_enabled']) {
+            if (!(int) $ctx['business']['store_enabled'] || !Plans::storeOpen($ctx['business'])) {
                 return $c->closed();
             }
             $p = rtrim($ctx['path'], '/') ?: '/';
@@ -75,6 +75,8 @@ final class Storefront
                 $get && $p === '/sitemap.xml' => $c->sitemap(),
                 $get && $p === '/robots.txt' => $c->robots(),
                 $get && $p === '/api/products' => $c->productsJson(),
+                $get && $p === '/api/coupon' => $c->couponJson(),
+                $get && (bool) preg_match('#^/l/([^/]+)$#', $p, $m) => $c->landing(rawurldecode($m[1])),
                 $get && $p === '/api/again' => $c->againJson(),
                 $get && (bool) preg_match('#^/p/([^/]+)$#', $p, $m) => $c->product(rawurldecode($m[1])),
                 $get && (bool) preg_match('#^/c/([^/]+)$#', $p, $m) => $c->category(rawurldecode($m[1])),

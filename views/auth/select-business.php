@@ -3,6 +3,9 @@
     <?php if ($waiting['status'] === 'pending'): ?>
       <h1 class="text-xl font-semibold text-slate-900">আপনার আবেদন জমা হয়েছে</h1>
       <p class="text-slate-600 mt-3"><b><?= e($waiting['name']) ?></b> চালু হওয়ার অপেক্ষায় আছে। DNJ IT অনুমোদন দিলে এই পাতা রিফ্রেশ করলেই প্যানেল খুলবে।</p>
+    <?php elseif ($waiting['status'] === 'suspended'): ?>
+      <h1 class="text-xl font-semibold text-slate-900">দোকানটা এখন বন্ধ আছে</h1>
+      <p class="text-slate-600 mt-3"><b><?= e($waiting['name']) ?></b> সাময়িক বন্ধ করা হয়েছে। আপনার সব তথ্য রয়ে গেছে। চালু করতে আমাদের লিখুন।</p>
     <?php else: ?>
       <h1 class="text-xl font-semibold text-slate-900">আবেদনটা অনুমোদন হয়নি</h1>
       <p class="text-slate-600 mt-3"><b><?= e($waiting['name']) ?></b> এখন চালু করা যাচ্ছে না। কারণ জানতে বা আবার আবেদন করতে আমাদের লিখুন।</p>

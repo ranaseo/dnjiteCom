@@ -32,7 +32,7 @@ final class SettingsController
         'tracking' => [
             'meta_pixel_id', 'meta_capi_token', 'meta_test_code', 'meta_event_confirmed', 'meta_event_delivered',
             'tiktok_pixel_code', 'tiktok_access_token', 'tiktok_test_code', 'tiktok_event_confirmed', 'tiktok_event_delivered',
-            'ga4_measurement_id', 'ga4_api_secret', 'ga4_event_confirmed', 'ga4_event_delivered',
+            'ga4_measurement_id', 'ga4_api_secret', 'ga4_event_confirmed', 'ga4_event_delivered', 'gtm_container_id',
         ],
         'telegram' => ['telegram_bot_token', 'telegram_chat_id', 'telegram_on_new', 'telegram_on_cancelled', 'telegram_on_delivered', 'telegram_on_returned'],
         'gsheet' => ['gsheet_url', 'gsheet_on'],
@@ -99,6 +99,12 @@ final class SettingsController
         }
         if ($field === 'ga4_measurement_id' && !preg_match('/^G-[A-Z0-9]{4,}$/i', $val)) {
             throw new \InvalidArgumentException('GA4 Measurement ID দেখতে এমন: G-XXXXXXXXXX');
+        }
+        if ($field === 'gtm_container_id') {
+            $val = strtoupper($val);
+            if (!preg_match('/^GTM-[A-Z0-9]{4,12}$/', $val)) {
+                throw new \InvalidArgumentException('Google Tag Manager-এর Container ID দেখতে এমন: GTM-XXXXXXX');
+            }
         }
         if (str_contains($field, '_event_') && !preg_match('/^[A-Za-z][A-Za-z0-9_]{0,39}$/', $val)) {
             throw new \InvalidArgumentException('ইভেন্টের নামে শুধু ইংরেজি অক্ষর, সংখ্যা আর _ (যেমন Purchase বা DeliveredOrder)');

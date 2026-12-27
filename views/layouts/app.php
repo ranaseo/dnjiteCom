@@ -30,8 +30,12 @@ $nav = [
     ['/users', 'টিম ও অনুমতি', 'M17 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 10a4 4 0 100-8 4 4 0 000 8zM21 20v-2a4 4 0 00-3-3.9M16 2.1a4 4 0 010 7.8', 'users.manage'],
     ['/settings', 'সেটিংস', 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z', 'settings.manage'],
 ];
+$planState = App\Services\Plans::state($biz);
+if ($planState['status'] !== 'free') {
+    $nav[] = ['/billing', 'প্ল্যান ও বিল', 'M3 6h18v12H3zM3 10h18M7 15h4', 'settings.manage'];
+}
 if (Auth::isPlatformAdmin()) {
-    $nav[] = ['/admin/shops', 'দোকানের আবেদন', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0111-7.4M16 19l2 2 4-4', null, (int) DB::value("SELECT COUNT(*) FROM businesses WHERE status = 'pending'")];
+    $nav[] = ['/admin', 'দোকান ও বিল', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0111-7.4M16 19l2 2 4-4', null, (int) DB::value("SELECT (SELECT COUNT(*) FROM businesses WHERE status = 'pending') + (SELECT COUNT(*) FROM plan_payments WHERE status = 'pending')")];
 }
 $reviewer = Auth::isReviewer();
 if ($reviewer) {
@@ -62,7 +66,7 @@ if ($reviewer) {
       <?php foreach ($nav as $item): [$href, $label, $icon, $perm] = $item; $badge = $item[4] ?? 0; ?>
         <?php if ($perm === null || can($perm)): ?>
           <?php $p = request_path(); $on = $href === '/' ? $p === '/' : ($href === '/orders' ? (str_starts_with($p, '/orders') && $p !== '/orders/create') : str_starts_with($p, $href)); ?>
-          <a href="<?= e(url($href)) ?>" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm <?= $on ? 'bg-emerald-50 text-emerald-800 font-semibold' : 'text-slate-600 hover:bg-slate-100' ?>">
+          <a href="<?= e(url($href === '/admin' ? '/admin/shops' : $href)) ?>" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm <?= $on ? 'bg-emerald-50 text-emerald-800 font-semibold' : 'text-slate-600 hover:bg-slate-100' ?>">
             <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="<?= $icon ?>"/></svg>
             <span class="flex-1"><?= e($label) ?></span>
             <?php if ($badge): ?><span class="badge bg-emerald-700 text-white"><?= bn($badge) ?></span><?php endif; ?>
@@ -102,6 +106,12 @@ if ($reviewer) {
     </header>
 
     <main class="flex-1 p-4 lg:p-6 space-y-4">
+      <?php if (in_array($planState['status'], ['grace', 'expired'], true) || ($planState['status'] !== 'free' && $planState['days'] !== null && $planState['days'] <= 5)): $over = $planState['days'] <= 0; ?>
+        <div class="no-print rounded-lg px-4 py-3 text-sm border flex flex-wrap items-center gap-x-3 gap-y-2 <?= $over ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-amber-50 border-amber-200 text-amber-900' ?>" role="status">
+          <span><?php if ($over): ?>প্ল্যানের মেয়াদ শেষ হয়েছে।<?php else: ?>প্ল্যানের মেয়াদ আর <?= bn($planState['days']) ?> দিন।<?php endif; ?></span>
+          <?php if (can('settings.manage')): ?><a href="<?= e(url('billing')) ?>" class="font-semibold underline">নবায়ন করুন</a><?php endif; ?>
+        </div>
+      <?php endif; ?>
       <?php foreach (flashes() as $f): ?>
         <div class="no-print rounded-lg px-4 py-3 text-sm border <?= $f['type'] === 'error' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800' ?>" role="status"><?= e($f['message']) ?></div>
       <?php endforeach; ?>

@@ -18,19 +18,11 @@ $metaDescription = $metaDescription ?? $s['store_tagline'];
 <?php if ($preview): ?><meta name="robots" content="noindex"><?php endif; ?>
 <link rel="icon" href="<?= e($s['store_favicon'] ?: ($s['store_logo'] ?: 'data:,')) ?>">
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
+<?php if ($s['store_theme'] !== 'classic'): ?><link rel="stylesheet" href="<?= e(asset('store-themes.css')) ?>"><?php endif; ?>
 <style>:root{--brand:<?= e($brand) ?>}.bg-brand{background:var(--brand)}.text-brand{color:var(--brand)}.border-brand{border-color:var(--brand)}.btn-brand{background:var(--brand);color:#fff;border-color:var(--brand)}.btn-brand:hover{filter:brightness(.92);color:#fff}</style>
-<?php if ($tracking['meta']): ?>
-<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','<?= e($tracking['meta']) ?>');fbq('track','PageView');</script>
-<?php endif; ?>
-<?php if ($tracking['ga4']): ?>
-<script async src="https://www.googletagmanager.com/gtag/js?id=<?= e($tracking['ga4']) ?>"></script>
-<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','<?= e($tracking['ga4']) ?>');</script>
-<?php endif; ?>
-<?php if ($tracking['tiktok']): ?>
-<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},ttq.load=function(e,n){var i="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=i,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};var o=d.createElement("script");o.type="text/javascript",o.async=!0,o.src=i+"?sdkid="+e+"&lib="+t;var a=d.getElementsByTagName("script")[0];a.parentNode.insertBefore(o,a)};ttq.load('<?= e($tracking['tiktok']) ?>');ttq.page();}(window,document,'ttq');</script>
-<?php endif; ?>
+<?php include __DIR__ . '/_tracking.php'; ?>
 </head>
-<body class="min-h-screen bg-slate-50 flex flex-col" data-cart-key="<?= e($cartKey) ?>" data-base="<?= e($base) ?>">
+<body class="min-h-screen bg-slate-50 flex flex-col" data-theme="<?= e($s['store_theme']) ?>" data-cart-key="<?= e($cartKey) ?>" data-base="<?= e($base) ?>">
 <?php if ($preview): ?><div class="bg-amber-100 text-amber-900 text-xs text-center py-1">প্রিভিউ — গ্রাহকদের ঠিকানা: <?= e(App\Services\StoreService::baseUrl($b)) ?></div><?php endif; ?>
 <?php if ($s['store_announcement']): ?><div class="bg-brand text-white text-sm text-center px-4 py-2"><?= e($s['store_announcement']) ?></div><?php endif; ?>
 <header class="bg-white border-b border-slate-200 sticky top-0 z-30">

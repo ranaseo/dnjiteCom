@@ -197,6 +197,7 @@ final class WooSync
             return 'updated';
         }
         $sku = $d['sku'] && !DB::value('SELECT id FROM products WHERE business_id = ? AND sku = ?', [$bid, $d['sku']]) ? $d['sku'] : null;
+        Plans::ensureRoom($bid, 'products');
         $id = DB::insert('products', $data + [
             'business_id' => $bid, 'sku' => $sku, 'stock' => 0, 'cost_price' => 0, 'is_active' => 1,
             'is_published' => $d['published'] ? 1 : 0,

@@ -142,6 +142,31 @@ $r->group(['auth', 'csrf'], function ($r) {
     $r->post('/admin/shops/{id}/approve', [App\Controllers\AdminController::class, 'approve']);
     $r->post('/admin/shops/{id}/reject', [App\Controllers\AdminController::class, 'reject']);
 
+    $r->post('/admin/shops/{id}/suspend', [App\Controllers\AdminController::class, 'suspend']);
+    $r->post('/admin/shops/{id}/resume', [App\Controllers\AdminController::class, 'resume']);
+    $r->post('/admin/shops/{id}/plan', [App\Controllers\AdminController::class, 'setPlan']);
+    $r->post('/admin/payments/{id}', [App\Controllers\AdminController::class, 'payment']);
+    $r->post('/admin/domains/{id}/active', [App\Controllers\AdminController::class, 'domainActive']);
+    $r->get('/admin/plans', [App\Controllers\AdminController::class, 'plans']);
+    $r->post('/admin/plans', [App\Controllers\AdminController::class, 'savePlans']);
+
+    // সেলারের প্ল্যান ও বিল
+    $r->get('/billing', [App\Controllers\BillingController::class, 'index'], ['perm:settings.manage']);
+    $r->post('/billing/pay', [App\Controllers\BillingController::class, 'pay'], ['perm:settings.manage']);
+
+    // ল্যান্ডিং পেজ ও কুপন
+    $r->get('/store/landing', [App\Controllers\LandingController::class, 'index'], ['perm:settings.manage']);
+    $r->get('/store/landing/new', [App\Controllers\LandingController::class, 'create'], ['perm:settings.manage']);
+    $r->post('/store/landing', [App\Controllers\LandingController::class, 'save'], ['perm:settings.manage']);
+    $r->get('/store/landing/{id}', [App\Controllers\LandingController::class, 'edit'], ['perm:settings.manage']);
+    $r->post('/store/landing/{id}', [App\Controllers\LandingController::class, 'save'], ['perm:settings.manage']);
+    $r->post('/store/landing/{id}/copy', [App\Controllers\LandingController::class, 'copy'], ['perm:settings.manage']);
+    $r->post('/store/landing/{id}/delete', [App\Controllers\LandingController::class, 'delete'], ['perm:settings.manage']);
+    $r->get('/store/coupons', [App\Controllers\CouponController::class, 'index'], ['perm:settings.manage']);
+    $r->post('/store/coupons', [App\Controllers\CouponController::class, 'save'], ['perm:settings.manage']);
+    $r->post('/store/coupons/{id}', [App\Controllers\CouponController::class, 'save'], ['perm:settings.manage']);
+    $r->post('/store/coupons/{id}/delete', [App\Controllers\CouponController::class, 'delete'], ['perm:settings.manage']);
+
     // সেটিংস ও টিম
     $r->get('/settings', [SettingsController::class, 'index'], ['perm:settings.manage']);
     $r->post('/settings/{section}', [SettingsController::class, 'save'], ['perm:settings.manage']);

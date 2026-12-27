@@ -24,6 +24,7 @@ $statusNote = [
   </div>
   <div class="card card-b text-sm space-y-1">
     <?php foreach ($items as $i): ?><div class="flex justify-between"><span><?= e($i['name']) ?> × <?= bn($i['qty']) ?></span><span><?= money($i['qty'] * $i['price']) ?></span></div><?php endforeach; ?>
+    <?php if ((float) $o['discount'] >= 1): ?><div class="flex justify-between text-green-700"><span>ছাড়<?= $o['coupon_code'] ? ' (' . e($o['coupon_code']) . ')' : '' ?></span><span>−<?= money($o['discount']) ?></span></div><?php endif; ?>
     <div class="flex justify-between border-t border-slate-100 pt-1"><span>ডেলিভারি</span><span><?= money($o['delivery_charge']) ?></span></div>
     <div class="flex justify-between font-semibold"><span>মোট (ডেলিভারির সময় দেবেন)</span><span><?= money($o['cod_amount']) ?></span></div>
   </div>
@@ -40,4 +41,4 @@ $statusNote = [
   <?php endif; ?>
   <a href="<?= e($link('/')) ?>" class="btn w-full">আরও কেনাকাটা করুন</a>
 </div>
-<?php if ($fresh): ?><script>window.__purchase=<?= json_encode(['id' => $o['invoice'], 'event_id' => 'dnjit-' . $o['id'] . '-placed', 'value' => (float) $o['total'], 'items' => array_map(fn($i) => ['name' => $i['name'], 'qty' => (int) $i['qty'], 'price' => (float) $i['price']], $items)], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;</script><?php endif; ?>
+<?php if ($fresh): ?><script>window.__purchase=<?= json_encode(['id' => $o['invoice'], 'event_id' => 'dnjit-' . $o['id'] . '-placed', 'value' => (float) $o['total'], 'landing' => (bool) $o['landing_id'], 'items' => array_map(fn($i) => ['name' => $i['name'], 'qty' => (int) $i['qty'], 'price' => (float) $i['price']], $items)], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;</script><?php endif; ?>

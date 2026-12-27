@@ -35,6 +35,31 @@ final class Middleware
             }
             throw new HttpError(403, 'This test account can only open Messenger Orders. (এই টেস্ট অ্যাকাউন্টে শুধু মেসেঞ্জার অর্ডার খোলা)');
         }
+        self::plan($req);
+    }
+
+    /** প্ল্যানের মেয়াদ আর ফিচার। মেয়াদ শেষে সব দেখা যায়, নতুন কাজ করা যায় না */
+    private static function plan(Request $req): void
+    {
+        $b = Auth::business();
+        if (!$b) {
+            return;
+        }
+        $st = \App\Services\Plans::state($b);
+        $msg = null;
+        if ($st['status'] === 'expired' && $req->method === 'POST' && !\App\Services\Plans::mayPostWhenExpired($req->path)) {
+            $msg = 'প্ল্যানের মেয়াদ শেষ। আপনার সব তথ্য আছে, নতুন কাজ করতে প্ল্যান নবায়ন করুন।';
+        } elseif ($f = \App\Services\Plans::missingFeature($st, $req->path)) {
+            $msg = '"' . $f . '" আপনার প্ল্যানে নেই। বড় প্ল্যান নিলে চালু হবে।';
+        }
+        if ($msg === null) {
+            return;
+        }
+        if ($req->wantsJson()) {
+            throw new HttpError(402, $msg);
+        }
+        flash('error', $msg);
+        redirect(Auth::can('settings.manage') ? '/billing' : '/');
     }
 
     private static function csrf(Request $req): void

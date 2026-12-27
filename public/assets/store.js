@@ -38,6 +38,10 @@
   // ---- পিক্সেল (সার্ভার-সাইড ইভেন্ট আলাদা যায়; এগুলো ব্রাউজার থেকে)
   function track(name, data, eventId) {
     try {
+      if (window.__gtm) {
+        window.dataLayer.push({ ecommerce: null });
+        window.dataLayer.push({ event: name, ecommerce: { currency: 'BDT', value: data.value, transaction_id: data.tx, items: (data.items || []).map(function (i) { return { item_id: i.id, item_name: i.name, price: i.price, quantity: i.qty }; }) } });
+      }
       if (window.fbq) {
         var map = { view_item: 'ViewContent', add_to_cart: 'AddToCart', begin_checkout: 'InitiateCheckout', purchase: 'Purchase' };
         window.fbq('track', map[name], { content_ids: data.ids, content_type: 'product', value: data.value, currency: 'BDT' }, eventId ? { eventID: eventId } : undefined);
@@ -174,7 +178,7 @@
     var cfgEl = form.querySelector('[data-checkout-config]');
     var cfg = cfgEl ? JSON.parse(cfgEl.textContent) : { mode: 'radio', inside: 0, outside: 0, flat: 0, freeOver: 0 };
     var geoEl = form.querySelector('[data-geo]'), geo = geoEl ? JSON.parse(geoEl.textContent) : null;
-    var lines = [], subtotal = 0;
+    var lines = [], subtotal = 0, coupon = null;
     var itemsBox = form.querySelector('[data-co-items]');
     var submit = form.querySelector('[data-co-submit]');
     var dev = form.querySelector('[data-device]'); if (dev) dev.value = deviceId();
@@ -205,22 +209,26 @@
       var r = form.querySelector('input[name="area"]:checked');
       return r ? r.value : null;
     }
+    function off() { return coupon ? Math.min(coupon.discount || 0, subtotal) : 0; }
     function delivery(a) {
       if (!a) return null;
+      if (coupon && coupon.free_delivery) return 0;
       if (cfg.freeOver > 0 && subtotal >= cfg.freeOver) return 0;
       return a === 'inside' ? cfg.inside : (a === 'outside' ? cfg.outside : cfg.flat);
     }
     function advance(a, d) {
       if (!cfg.adv || !a || d === null) return 0;
       if (cfg.adv.scope === 'outside' && a === 'inside') return 0;
-      var t = subtotal + d;
+      var t = subtotal - off() + d;
       return cfg.adv.mode === 'delivery' ? d : (cfg.adv.mode === 'full' ? t : Math.min(cfg.adv.fixed, t));
     }
     function totals() {
       var a = area(), d = delivery(a), adv = advance(a, d);
       form.querySelector('[data-co-subtotal]').textContent = money(subtotal);
       form.querySelector('[data-co-delivery]').textContent = d === null ? (cfg.mode === 'district' ? 'জেলা/থানা বাছাই করুন' : 'এলাকা বাছাই করুন') : (d === 0 ? 'ফ্রি' : money(d));
-      form.querySelector('[data-co-total]').textContent = money(subtotal + (d || 0));
+      form.querySelectorAll('[data-co-total]').forEach(function (el) { el.textContent = money(subtotal - off() + (d || 0)); });
+      var dr = form.querySelector('[data-co-discount-row]');
+      if (dr) { dr.classList.toggle('hidden', !(off() > 0)); dr.querySelector('[data-co-discount]').textContent = '−' + money(off()); }
       var box = form.querySelector('[data-adv-box]'), row = form.querySelector('[data-co-adv-row]');
       if (box) {
         box.classList.toggle('hidden', !(adv > 0));
@@ -229,7 +237,38 @@
       }
       if (row) { row.classList.toggle('hidden', !(adv > 0)); form.querySelector('[data-co-adv]').textContent = money(adv); }
     }
-    fetchCart(function (products, c) {
+    // কুপন: হিসাব সার্ভারে, এখানে শুধু দেখাই
+    var cIn = form.querySelector('[data-coupon]'), cMsg = form.querySelector('[data-coupon-msg]');
+    function say(ok, text) { cMsg.textContent = text; cMsg.className = 'text-xs mt-1 ' + (ok ? 'text-green-700' : 'text-rose-700'); }
+    function applyCoupon() {
+      var code = cIn.value.trim();
+      if (!code) { coupon = null; cMsg.className = 'hidden'; totals(); return; }
+      fetch(BASE + '/api/coupon?subtotal=' + subtotal + '&code=' + encodeURIComponent(code), { headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (j) {
+        coupon = j.ok ? j : null;
+        say(j.ok, j.ok ? (j.free_delivery ? 'ডেলিভারি ফ্রি হয়েছে' : money(j.discount) + ' ছাড় পেয়েছেন') : j.error);
+        totals();
+      }).catch(function () { say(false, 'কুপন দেখা যায়নি, আবার চেষ্টা করুন'); });
+    }
+    if (cIn) {
+      form.querySelector('[data-coupon-apply]').addEventListener('click', applyCoupon);
+      cIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyCoupon(); } });
+      cIn.addEventListener('input', function () { if (coupon) { coupon = null; cMsg.className = 'hidden'; totals(); } });
+    }
+
+    // ল্যান্ডিং পেজ: কার্ট নেই, বাছাই করা প্যাকই অর্ডার
+    if (cfg.landing) {
+      var pick = function () {
+        var r = form.querySelector('input[name="pack"]:checked'), pk = cfg.landing.packs[r ? +r.value : 0];
+        subtotal = pk.price;
+        lines = [{ id: cfg.landing.id, name: cfg.landing.name, price: pk.price / pk.qty, qty: pk.qty }];
+        if (itemsBox) itemsBox.textContent = cfg.landing.name + ' · ' + pk.label;
+        totals();
+      };
+      pick();
+      form.addEventListener('change', function (e) { if (e.target.name === 'pack') pick(); });
+      var began = false;
+      form.addEventListener('focusin', function () { if (began) return; began = true; track('begin_checkout', { ids: [cfg.landing.id], value: subtotal, items: lines }); });
+    } else fetchCart(function (products, c) {
       if (!products || !products.length) {
         itemsBox.innerHTML = products === null ? '<div class="text-rose-600">লোড করা যায়নি — রিফ্রেশ করুন।</div>' : '<div class="text-slate-500">কার্ট খালি। <a class="text-brand" href="' + esc(BASE) + '/">পণ্য দেখুন →</a></div>';
         submit.disabled = true; totals(); return;
@@ -243,6 +282,7 @@
           '<input type="hidden" name="items[' + p.id + ']" value="' + q + '"></div>';
       }).join('');
       totals();
+      if (cIn && cIn.value.trim()) applyCoupon();
       track('begin_checkout', { ids: lines.map(function (l) { return l.id; }), value: subtotal, items: lines });
     });
     form.addEventListener('change', function (e) {
@@ -259,7 +299,7 @@
       var ph = val('phone').replace(/\D/g, '');
       if (!endpoint || ph.length < 11) return;
       var addr = [val('address'), val('thana'), val('district')].filter(Boolean).join(', ');
-      var d = { session: sid, phone: ph, name: val('name'), address: addr, items: lines.map(function (l) { return { name: l.name, qty: l.qty, price: l.price }; }), total: subtotal + (delivery(area()) || 0), url: location.href };
+      var d = { session: sid, phone: ph, name: val('name'), address: addr, items: lines.map(function (l) { return { name: l.name, qty: l.qty, price: l.price }; }), total: subtotal - off() + (delivery(area()) || 0), url: location.href };
       var j = JSON.stringify(d);
       if (j === last) return; last = j;
       if (navigator.sendBeacon) navigator.sendBeacon(endpoint, new Blob([j], { type: 'text/plain' }));
@@ -272,7 +312,7 @@
   // ---- অর্ডার সম্পন্ন
   if (window.__purchase) {
     var pu = window.__purchase;
-    save({});
+    if (!pu.landing) save({});
     try { sessionStorage.removeItem('dnjit_ic'); sessionStorage.removeItem('dnjit_again'); } catch (e) { /* */ }
     var done = 'purchased_' + pu.id, seen = false;
     try { seen = !!localStorage.getItem(done); localStorage.setItem(done, '1'); } catch (e) { /* */ }

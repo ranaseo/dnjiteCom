@@ -3,6 +3,9 @@
     <?php if ($waiting['status'] === 'pending'): ?>
       <h1 class="text-xl font-semibold text-slate-900">Your request has been sent</h1>
       <p class="text-slate-600 mt-3"><b><?= te($waiting['name']) ?></b> is waiting to be activated. Once DNJ IT approves it, refresh this page and the panel will open.</p>
+    <?php elseif ($waiting['status'] === 'suspended'): ?>
+      <h1 class="text-xl font-semibold text-slate-900">This shop is suspended</h1>
+      <p class="text-slate-600 mt-3"><b><?= te($waiting['name']) ?></b> has been suspended for now. All your data is still here. Write to us to turn it back on.</p>
     <?php else: ?>
       <h1 class="text-xl font-semibold text-slate-900">Your request wasn't approved</h1>
       <p class="text-slate-600 mt-3"><b><?= te($waiting['name']) ?></b> can't be activated right now. Message us to ask why or to apply again.</p>

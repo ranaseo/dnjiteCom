@@ -56,6 +56,10 @@ $img = fn(string $name, string $value, string $folder) => App\Core\View::partial
 <div class="grid lg:grid-cols-2 gap-4">
   <form method="post" action="<?= e(url('store/settings/look')) ?>" class="card card-b space-y-3">
     <?= csrf_field() ?><h2 class="font-semibold">Brand</h2>
+    <fieldset><legend class="label">Store design</legend>
+      <div class="grid sm:grid-cols-2 gap-2"><?php foreach (App\Services\StoreService::THEMES as $k => [$tn, $td]): ?>
+        <label class="flex gap-2 items-start rounded-lg border border-slate-200 p-3 cursor-pointer has-checked:border-emerald-600 has-checked:bg-emerald-50"><input type="radio" class="mt-1" name="store_theme" value="<?= $k ?>" <?= $s['store_theme'] === $k ? 'checked' : '' ?>><span class="min-w-0"><b class="block text-sm"><?= te($tn) ?></b><span class="block text-xs text-slate-500"><?= te($td) ?></span><?php if ($previewUrl): ?><a class="text-xs" target="_blank" rel="noopener" href="<?= e($previewUrl . '?theme=' . $k) ?>">Preview ↗</a><?php endif; ?></span></label>
+      <?php endforeach; ?></div></fieldset>
     <div><label class="label">Logo</label><?= $img('store_logo', $s['store_logo'], 'logo') ?><p class="hint">A wide logo looks best (e.g. 400×120). If empty, the shop name is shown.</p></div>
     <div><label class="label">Favicon (small icon in the browser tab)</label><?= $img('store_favicon', $s['store_favicon'], 'logo') ?></div>
     <div><label class="label">Main colour</label><div class="flex gap-2 items-center"><input type="color" value="<?= e($s['store_color']) ?>" class="h-10 w-14 rounded border border-slate-300" oninput="this.nextElementSibling.value=this.value"><input name="store_color" class="input font-mono w-36" value="<?= e($s['store_color']) ?>" pattern="#[0-9a-fA-F]{6}"></div></div>

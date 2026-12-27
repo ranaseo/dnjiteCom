@@ -187,6 +187,12 @@ $outboxTable = function (array $rows, string $tab): string {
   </form>
   <?php endforeach; ?>
 </div>
+<form method="post" action="<?= e(url('settings/tracking')) ?>" class="card card-b mt-4 flex flex-wrap items-end gap-3">
+  <?= csrf_field() ?>
+  <div class="flex-1 min-w-60"><label class="label">Google Tag Manager (Container ID)</label><input name="gtm_container_id" class="input font-mono" value="<?= e($v['gtm_container_id']) ?>" placeholder="GTM-XXXXXXX"></div>
+  <button class="btn btn-primary">Save</button>
+  <p class="hint w-full">Added to your online store and landing pages. view_item, add_to_cart, begin_checkout and purchase events go to the dataLayer. If you entered a Pixel ID above, do not add the same pixel again in GTM or it will count twice.</p>
+</form>
 <p class="hint mt-2">Google Ads: link GA4 to Google Ads and import GA4's <code>purchase</code> conversion into Google Ads. No separate setup is needed.</p>
 <div class="card mt-4"><div class="card-h"><h2>Recently sent events</h2><span class="text-xs text-slate-500">If one fails, it retries by itself after 1, 4, 9, 16 and 25 minutes</span></div>
   <div class="card-b"><?= $outboxTable(array_values(array_filter($outbox, fn($r) => $r['kind'] !== 'telegram')), 'tracking') ?></div></div>

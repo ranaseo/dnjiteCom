@@ -39,6 +39,7 @@ final class ProductController
 
     public function store(Request $req): never
     {
+        \App\Services\Plans::ensureRoom(bid(), 'products');
         $data = $this->input($req);
         $data['stock'] = 0;
         $id = DB::insert('products', $data + ['business_id' => bid(), 'created_at' => now(), 'updated_at' => now()]);

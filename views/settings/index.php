@@ -187,6 +187,12 @@ $outboxTable = function (array $rows, string $tab): string {
   </form>
   <?php endforeach; ?>
 </div>
+<form method="post" action="<?= e(url('settings/tracking')) ?>" class="card card-b mt-4 flex flex-wrap items-end gap-3">
+  <?= csrf_field() ?>
+  <div class="flex-1 min-w-60"><label class="label">Google Tag Manager (Container ID)</label><input name="gtm_container_id" class="input font-mono" value="<?= e($v['gtm_container_id']) ?>" placeholder="GTM-XXXXXXX"></div>
+  <button class="btn btn-primary">সেভ</button>
+  <p class="hint w-full">আপনার অনলাইন স্টোর আর ল্যান্ডিং পেজে বসে। view_item, add_to_cart, begin_checkout আর purchase ইভেন্ট dataLayer-এ যায়। উপরে Pixel ID দেওয়া থাকলে GTM-এ একই Pixel আবার বসাবেন না, নইলে দুবার গোনা হবে।</p>
+</form>
 <p class="hint mt-2">Google Ads: GA4-কে Google Ads-এর সাথে লিংক করে GA4-এর <code>purchase</code> কনভার্সন Google Ads-এ import করুন — আলাদা সেটআপ লাগে না।</p>
 <div class="card mt-4"><div class="card-h"><h2>সাম্প্রতিক পাঠানো ইভেন্ট</h2><span class="text-xs text-slate-500">ব্যর্থ হলে ১, ৪, ৯, ১৬, ২৫ মিনিট পরে নিজে থেকে আবার চেষ্টা</span></div>
   <div class="card-b"><?= $outboxTable(array_values(array_filter($outbox, fn($r) => $r['kind'] !== 'telegram')), 'tracking') ?></div></div>

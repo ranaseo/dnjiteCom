@@ -36,6 +36,7 @@ final class UserController
         if (!isset(Permissions::ROLES[$role]) || $role === 'owner') {
             throw new \InvalidArgumentException('রোল বাছাই করুন');
         }
+        \App\Services\Plans::ensureRoom($b, 'staff');
         $user = DB::one('SELECT * FROM users WHERE phone = ?', [$phone]);
         if (!$user) {
             if (mb_strlen($password) < 8) {
