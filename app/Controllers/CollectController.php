@@ -22,7 +22,7 @@ final class CollectController
     {
         $key = preg_match('/^([A-Za-z0-9_-]{8,80})\.js$/', $file, $m) ? $m[1] : '';
         $ok = $key !== '' && DB::value("SELECT id FROM integrations WHERE public_key = ? AND type = 'woocommerce' AND is_active = 1", [$key]);
-        return new Response($ok ? IncompleteService::script($key) : '/* off */', 200, self::CORS + ['Content-Type' => 'application/javascript; charset=UTF-8', 'Cache-Control' => 'public, max-age=3600']);
+        return new Response($ok ? IncompleteService::script($key) : '/* off */', 200, self::CORS + ['Content-Type' => 'application/javascript; charset=UTF-8', 'Cache-Control' => 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400']);
     }
 
     public function checkout(Request $req, string $key): Response
