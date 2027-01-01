@@ -88,5 +88,5 @@ $all = array_sum($counts);
     </div>
   <?php endif; ?>
 </form>
-<?php include BASE_PATH . '/views/orders/_message.php'; ?>
+<?= App\Core\View::partial('orders/_message', ['msgTpls' => $msgTpls, 'smsReady' => $smsReady]) ?>
 <script>window.LABEL_URL = <?= json_encode(url('labels')) ?>;</script>

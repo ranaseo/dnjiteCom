@@ -36,6 +36,7 @@ final class CourierController
         return view('courier/index', [
             'title' => 'কুরিয়ার বুকিং',
             'orders' => $orders,
+            'all' => $req->str('all') === '1',
             'recent' => $recent,
             'couriers' => Couriers::configured($b),
             'default' => Settings::get($b, 'default_courier', 'steadfast'),

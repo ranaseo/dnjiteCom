@@ -160,4 +160,4 @@ $editable = in_array($o['status'], ['new', 'confirmed', 'hold'], true);
     <?php endif; ?>
   </div>
 </div>
-<?php include BASE_PATH . '/views/orders/_message.php'; ?>
+<?= App\Core\View::partial('orders/_message', ['msgTpls' => $msgTpls, 'smsReady' => $smsReady]) ?>

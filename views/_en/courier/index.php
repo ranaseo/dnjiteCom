@@ -30,7 +30,7 @@
       <tbody>
       <?php foreach ($orders as $o): [$lvLabel, $lvClass] = FraudService::LEVELS[$o['fraud_level']]; $blocked = (int) $o['is_blocked'] === 1; ?>
         <tr class="<?= $blocked ? 'bg-rose-50/50' : '' ?>">
-          <td><input type="checkbox" name="ids[]" value="<?= (int) $o['id'] ?>" class="rowCheck" data-cod="<?= e($o['cod_amount']) ?>" <?= $blocked ? 'disabled' : '' ?> aria-label="Select <?= te($o['invoice']) ?>"></td>
+          <td><input type="checkbox" name="ids[]" value="<?= (int) $o['id'] ?>" class="rowCheck" data-cod="<?= e($o['cod_amount']) ?>" <?= $blocked ? 'disabled' : ($all && $o['fraud_level'] !== 'risky' ? 'checked' : '') ?> aria-label="Select <?= te($o['invoice']) ?>"></td>
           <td><a href="<?= e(url('orders/' . $o['id'])) ?>" class="font-medium"><?= te($o['invoice']) ?></a></td>
           <td><?= te($o['recipient_name']) ?><div class="text-xs text-slate-500 num"><?= te($o['recipient_phone']) ?></div></td>
           <td class="max-w-72 text-slate-600"><div class="line-clamp-2"><?= te($o['recipient_address']) ?></div></td>

@@ -78,7 +78,7 @@ final class ProductController
         }
         StockService::move(bid(), (int) $p['id'], $qty, $reason, $req->str('reference') ?: null);
         flash('success', 'স্টক আপডেট হয়েছে');
-        redirect("/products/{$p['id']}/edit");
+        redirect($req->str('from') === 'todo' ? '/' : "/products/{$p['id']}/edit");
     }
 
     public function search(Request $req): Response

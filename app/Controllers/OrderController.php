@@ -191,8 +191,8 @@ final class OrderController
         if ($req->wantsJson()) {
             return Response::json(['ok' => true, 'status' => $to, 'label' => OrderStatus::label($to)]);
         }
-        flash('success', 'স্ট্যাটাস: ' . OrderStatus::label($to));
-        redirect("/orders/$id");
+        flash('success', ($req->str('from') === 'todo' ? $order['invoice'] . ': ' : 'স্ট্যাটাস: ') . OrderStatus::label($to));
+        redirect($req->str('from') === 'todo' ? '/' : "/orders/$id");
     }
 
     /** কল, WhatsApp বা ফোনের SMS চাপলে মনে রাখা; 'sms' হলে দোকানের গেটওয়ে দিয়ে এখনই পাঠানো */

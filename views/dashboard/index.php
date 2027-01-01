@@ -11,6 +11,8 @@ $max = max(1, max(array_column($daily, 'orders')));
   <?php if (can('orders.edit')): ?><a href="<?= e(url('orders/create')) ?>" class="btn btn-primary">+ নতুন অর্ডার</a><?php endif; ?>
 </div>
 
+<?= App\Core\View::partial('dashboard/_todo', compact('todo', 'msgTpls', 'smsReady')) ?>
+
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
   <div class="stat"><div class="k">আজকের অর্ডার</div><div class="v"><?= bn($todayOrders) ?></div><div class="text-xs text-slate-500 mt-1"><?= money($todayValue) ?></div></div>
   <a href="<?= e(url('orders', ['status' => 'new'])) ?>" class="stat hover:border-sky-300"><div class="k">কনফার্মের অপেক্ষায়</div><div class="v text-sky-700"><?= bn($c('new')) ?></div><div class="text-xs text-slate-500 mt-1">হোল্ডে <?= bn($c('hold')) ?>টা</div></a>
@@ -31,8 +33,8 @@ $max = max(1, max(array_column($daily, 'orders')));
 </div>
 <?php endif; ?>
 
-<div class="grid lg:grid-cols-3 gap-4">
-  <div class="card lg:col-span-2">
+<div>
+  <div class="card">
     <div class="card-h"><h2>গত ১৪ দিন</h2>
       <div class="flex gap-3 text-xs text-slate-500">
         <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-emerald-600 inline-block"></i>অর্ডার</span>
@@ -41,7 +43,7 @@ $max = max(1, max(array_column($daily, 'orders')));
     </div>
     <div class="card-b">
       <?php $w = 760; $h = 200; $pad = 28; $bw = ($w - $pad) / count($daily); ?>
-      <svg viewBox="0 0 <?= $w ?> <?= $h + 28 ?>" class="w-full h-auto" role="img" aria-label="গত ১৪ দিনের অর্ডার ও রিটার্ন">
+      <svg viewBox="0 0 <?= $w ?> <?= $h + 28 ?>" class="w-full max-w-4xl mx-auto h-auto" role="img" aria-label="গত ১৪ দিনের অর্ডার ও রিটার্ন">
         <?php foreach ([0, 0.5, 1] as $t): $y = $h - $t * ($h - 16); ?>
           <line x1="<?= $pad ?>" x2="<?= $w ?>" y1="<?= $y ?>" y2="<?= $y ?>" stroke="#e2e8f0"/>
           <text x="<?= $pad - 6 ?>" y="<?= $y + 4 ?>" text-anchor="end" font-size="11" fill="#64748b"><?= bn((int) round($t * $max)) ?></text>
@@ -59,19 +61,6 @@ $max = max(1, max(array_column($daily, 'orders')));
         <?php endforeach; ?>
       </svg>
     </div>
-  </div>
-
-  <div class="card">
-    <div class="card-h"><h2>আজকের কাজ</h2></div>
-    <ul class="divide-y divide-slate-100 text-sm">
-      <?php $todo = 0; ?>
-      <?php if ($c('new')): $todo++; ?><li class="px-4 py-3 flex justify-between gap-2"><span><?= bn($c('new')) ?>টা নতুন অর্ডার কনফার্ম করুন</span><a href="<?= e(url('orders', ['status' => 'new'])) ?>">দেখুন →</a></li><?php endif; ?>
-      <?php if ($c('confirmed') && can('courier.book')): $todo++; ?><li class="px-4 py-3 flex justify-between gap-2"><span><?= bn($c('confirmed')) ?>টা অর্ডার কুরিয়ারে বুক করুন</span><a href="<?= e(url('courier')) ?>">বুক →</a></li><?php endif; ?>
-      <?php if ($c('hold')): $todo++; ?><li class="px-4 py-3 flex justify-between gap-2"><span><?= bn($c('hold')) ?>টা অর্ডার হোল্ডে আছে</span><a href="<?= e(url('orders', ['status' => 'hold'])) ?>">দেখুন →</a></li><?php endif; ?>
-      <?php if ($cod && $cod['overdue'] > 0): $todo++; ?><li class="px-4 py-3 flex justify-between gap-2"><span class="text-rose-700">বকেয়া COD <?= money($cod['overdue']) ?> — কুরিয়ারের সাথে কথা বলুন</span><a href="<?= e(url('cod')) ?>">দেখুন →</a></li><?php endif; ?>
-      <?php foreach ($lowStock as $p): $todo++; ?><li class="px-4 py-3 flex justify-between gap-2"><span>স্টক কম: <?= e($p['name']) ?></span><span class="badge <?= $p['stock'] <= 0 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800' ?>"><?= bn($p['stock']) ?>টা</span></li><?php endforeach; ?>
-      <?php if (!$todo): ?><li class="px-4 py-6 text-center text-slate-500">সব কাজ শেষ 🎉</li><?php endif; ?>
-    </ul>
   </div>
 </div>
 

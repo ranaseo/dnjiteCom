@@ -303,7 +303,7 @@ return [
             'response' => 'text|null',
             'created_at' => 'datetime|null',
         ],
-        'indexes' => [['business_id', false]],
+        'indexes' => [['business_id', false], ['order_id', false]],
     ],
     'activity_logs' => [
         'columns' => [
