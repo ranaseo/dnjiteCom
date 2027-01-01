@@ -168,7 +168,8 @@ final class OrderService
         }
     }
 
-    public static function changeStatus(array $order, string $to, ?string $reason = null): void
+    /** $sms = false: কনফার্মের সাথে সাথেই বুকিং হলে গ্রাহকের কাছে দুটো SMS না গিয়ে শুধু বুকিংয়েরটা যায় */
+    public static function changeStatus(array $order, string $to, ?string $reason = null, bool $sms = true): void
     {
         $from = (string) $order['status'];
         if ($from === $to) {
@@ -192,7 +193,7 @@ final class OrderService
         }
         DB::update('orders', $upd, ['id' => $order['id']]);
         Activity::log('order.status', 'order', (int) $order['id'], ['from' => $from, 'to' => $to, 'reason' => $reason], (int) $order['business_id']);
-        if ($to === 'confirmed') {
+        if ($to === 'confirmed' && $sms) {
             SmsService::forOrder((int) $order['id'], 'confirmed');
         }
         $oid = (int) $order['id'];

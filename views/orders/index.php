@@ -40,6 +40,10 @@ $all = array_sum($counts);
         <button name="status" value="hold" class="btn btn-sm" data-needs-selection>হোল্ড</button>
         <button name="status" value="cancelled" class="btn btn-sm btn-danger" data-needs-selection data-confirm="বাছাই করা অর্ডারগুলো বাতিল করবেন?">বাতিল</button>
       <?php endif; ?>
+      <?php if ($couriers && can('orders.confirm')): ?>
+        <span class="flex gap-1.5"><?php if (count($couriers) > 1): ?><select name="courier" class="input !w-auto !py-1 !text-xs" aria-label="কোন কুরিয়ারে"><?php foreach ($couriers as $k => $d): ?><option value="<?= e($k) ?>" <?= $defaultCourier === $k ? 'selected' : '' ?>><?= e($d->label()) ?></option><?php endforeach; ?></select><?php else: ?><input type="hidden" name="courier" value="<?= e((string) array_key_first($couriers)) ?>"><?php endif; ?><input type="hidden" name="from" value="orders">
+        <button name="confirm" value="1" formaction="<?= e(url('courier/book')) ?>" class="btn btn-sm btn-primary" data-needs-selection data-confirm="বাছাই করা অর্ডারগুলো কনফার্ম হয়ে এখনই কুরিয়ারে বুক হবে। আগে পাঠানো কোনো অর্ডার থাকলে সেটা আবার বুক হয়ে যাবে। বুক করবেন?">কুরিয়ারে বুক করুন</button></span>
+      <?php endif; ?>
       <?php if (can('labels.print')): ?>
         <button type="button" class="btn btn-sm" data-needs-selection id="printSel">🖨 লেবেল/ইনভয়েস</button>
       <?php endif; ?>

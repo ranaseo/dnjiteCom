@@ -78,16 +78,19 @@ $editable = in_array($o['status'], ['new', 'confirmed', 'hold'], true);
 
     <div class="card">
       <div class="card-h"><h2>কুরিয়ার ও ট্র্যাকিং</h2>
-        <?php if ($o['status'] === 'confirmed' && can('courier.book') && $couriers): ?>
-          <form method="post" action="<?= e(url('courier/book')) ?>" class="flex gap-2">
-            <?= csrf_field() ?><input type="hidden" name="ids[]" value="<?= (int) $o['id'] ?>">
-            <select name="courier" class="input !py-1 !w-auto"><?php foreach ($couriers as $k => $d): ?><option value="<?= e($k) ?>"><?= e($d->label()) ?></option><?php endforeach; ?></select>
-            <button class="btn btn-primary btn-sm">বুক করুন</button>
-          </form>
-        <?php endif; ?>
       </div>
-      <?php if (!$shipments): ?>
-        <p class="card-b text-sm text-slate-500"><?= $o['status'] === 'confirmed' ? ($couriers ? 'এখনো কুরিয়ারে বুক হয়নি।' : 'কুরিয়ার বুক করতে আগে সেটিংসে API কী দিন।') : 'কনফার্ম হলে কুরিয়ারে বুক করা যাবে।' ?></p>
+      <?php $canBook = $editable && can('courier.book') && ($o['status'] === 'confirmed' || can('orders.confirm')) && (int) ($customer['is_blocked'] ?? 0) !== 1; ?>
+      <?php if ($canBook && $couriers): ?>
+        <form method="post" action="<?= e(url('courier/book')) ?>" class="card-b flex flex-wrap items-end gap-3">
+          <?= csrf_field() ?><input type="hidden" name="ids[]" value="<?= (int) $o['id'] ?>"><input type="hidden" name="from" value="order"><?php if ($o['status'] !== 'confirmed'): ?><input type="hidden" name="confirm" value="1"><?php endif; ?>
+          <div class="w-full sm:w-44"><label class="label" for="bookCourier">কোন কুরিয়ারে</label><select id="bookCourier" name="courier" class="input"><?php foreach ($couriers as $k => $d): ?><option value="<?= e($k) ?>" <?= $defaultCourier === $k ? 'selected' : '' ?>><?= e($d->label()) ?></option><?php endforeach; ?></select></div>
+          <button class="btn btn-primary w-full sm:w-auto" data-confirm="COD <?= money($o['cod_amount']) ?>, পার্সেলটা কুরিয়ারে বুক করবেন?"><?php if ($o['status'] === 'confirmed'): ?>কুরিয়ারে বুক করুন<?php else: ?>কনফার্ম করে কুরিয়ারে বুক করুন<?php endif; ?></button>
+          <p class="hint !mt-0 w-full">বুক করার আগে ঠিকানা, ফোন আর COD টাকা একবার দেখে নিন।</p>
+        </form>
+      <?php elseif ($canBook): ?>
+        <p class="card-b text-sm text-slate-600">এই দোকানে কোনো কুরিয়ার যুক্ত নেই। <?php if (can('settings.manage')): ?><a href="<?= e(url('settings', ['tab' => 'couriers'])) ?>" class="font-medium underline">কুরিয়ারের API কী দিন</a><?php endif; ?></p>
+      <?php elseif (!$shipments): ?>
+        <p class="card-b text-sm text-slate-500">এখনো কুরিয়ারে বুক হয়নি।</p>
       <?php endif; ?>
       <?php foreach ($shipments as $s): $url = Couriers::make($s['courier'], (int) $s['business_id'])->trackingUrl($s); ?>
         <div class="card-b border-b border-slate-100 grid sm:grid-cols-4 gap-3 text-sm">

@@ -40,6 +40,10 @@ $all = array_sum($counts);
         <button name="status" value="hold" class="btn btn-sm" data-needs-selection>Hold</button>
         <button name="status" value="cancelled" class="btn btn-sm btn-danger" data-needs-selection data-confirm="Cancel the selected orders?">Cancel</button>
       <?php endif; ?>
+      <?php if ($couriers && can('orders.confirm')): ?>
+        <span class="flex gap-1.5"><?php if (count($couriers) > 1): ?><select name="courier" class="input !w-auto !py-1 !text-xs" aria-label="Which courier"><?php foreach ($couriers as $k => $d): ?><option value="<?= e($k) ?>" <?= $defaultCourier === $k ? 'selected' : '' ?>><?= te($d->label()) ?></option><?php endforeach; ?></select><?php else: ?><input type="hidden" name="courier" value="<?= e((string) array_key_first($couriers)) ?>"><?php endif; ?><input type="hidden" name="from" value="orders">
+        <button name="confirm" value="1" formaction="<?= e(url('courier/book')) ?>" class="btn btn-sm btn-primary" data-needs-selection data-confirm="The selected orders will be confirmed and booked with the courier now. Any order you already sent will be booked again. Book them?">Book courier</button></span>
+      <?php endif; ?>
       <?php if (can('labels.print')): ?>
         <button type="button" class="btn btn-sm" data-needs-selection id="printSel">🖨 Labels/invoices</button>
       <?php endif; ?>

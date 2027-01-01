@@ -55,6 +55,13 @@
     if (el && !window.confirm(el.dataset.confirm)) { e.preventDefault(); e.stopPropagation(); }
   }, true);
 
+  // বুকিংয়ের বোতাম দুবার চাপলে যেন দুটো পার্সেল না হয়
+  document.addEventListener('submit', (e) => {
+    if (e.defaultPrevented || !String(e.submitter?.formAction || e.target.action).includes('/courier/book')) return;
+    setTimeout(() => $$('button', e.target).forEach((b) => { b.disabled = true; }), 0);
+  });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+
   // টেবিলে চেকবক্স বাছাই
   const checkAll = $('#checkAll');
   const rows = () => $$('.rowCheck:not(:disabled)');

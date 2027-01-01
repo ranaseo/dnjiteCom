@@ -8,6 +8,14 @@
  */
 return [
     'views' => [
+        'কোন কুরিয়ারে' => 'Which courier',
+        'বাছাই করা অর্ডারগুলো কনফার্ম হয়ে এখনই কুরিয়ারে বুক হবে। আগে পাঠানো কোনো অর্ডার থাকলে সেটা আবার বুক হয়ে যাবে। বুক করবেন?' => 'The selected orders will be confirmed and booked with the courier now. Any order you already sent will be booked again. Book them?',
+        'কুরিয়ারে বুক করুন' => 'Book courier',
+        ', পার্সেলটা কুরিয়ারে বুক করবেন?' => '. Book this parcel with the courier?',
+        'কনফার্ম করে কুরিয়ারে বুক করুন' => 'Confirm and book courier',
+        'বুক করার আগে ঠিকানা, ফোন আর COD টাকা একবার দেখে নিন।' => 'Check the address, phone and COD amount before booking.',
+        'এই দোকানে কোনো কুরিয়ার যুক্ত নেই।' => 'No courier is connected to this shop.',
+        'কুরিয়ারের API কী দিন' => 'Add the courier API key',
         'dashboard/_todo|কনফার্ম' => 'Confirm',
         'dashboard/_todo|বাতিল' => 'Cancel',
         'অর্ডারটা বাতিল করবেন?' => 'Cancel this order?',
@@ -1392,6 +1400,7 @@ return [
         'দোকানে যুক্ত আছে, এখানেও নিলে খরচ দুই দোকানেই গোনা হবে' => 'already uses this account. Picking it here too counts the spend in both shops',
     ],
     'app' => [
+        'আগে সেটিংস থেকে {}-এর API কী দিন' => 'Add the {} API key in Settings first',
         'ওই দোকানের টোকেন ব্যবহার করা যাবে না' => 'That shop\'s token cannot be used here',
         'ফেসবুক অ্যাড অ্যাকাউন্ট সরানো হয়েছে। আগে আসা খরচ থেকে যাবে' => 'Facebook ad account removed. Spend already fetched stays',
         'এই টোকেনে কোনো অ্যাড অ্যাকাউন্ট নেই। System user-কে অ্যাড অ্যাকাউন্টের অনুমতি দিন' => 'This token has no ad accounts. Give the system user access to the ad account',

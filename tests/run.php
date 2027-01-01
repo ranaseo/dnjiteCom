@@ -1675,6 +1675,43 @@ http('POST', "/orders/$o2/status", ['status' => 'confirmed', 'from' => 'todo']);
 check('অন্য দোকান এই বোতাম চাপতে পারে না', DB::value('SELECT status FROM orders WHERE id = ?', [$o2]) === 'new');
 actAs($A['uid'], $A['bid']);
 
+section('অর্ডারের পাতা থেকে বুকিং');
+actAs($A['uid'], $A['bid']);
+$bk = 7000;
+HttpClient::fake(function ($m, $u, $h = [], $b = null) use (&$bk) {
+    if (str_ends_with($u, '/create_order')) { return ['json' => ['status' => 200, 'consignment' => ['consignment_id' => ++$bk, 'tracking_code' => "T$bk", 'status' => 'in_review']]]; }
+    if (str_ends_with($u, '/bulk-order/extended')) { return ['json' => ['data' => array_map(function ($o) use (&$bk) { return ['invoice' => $o['invoice'], 'status' => 'success', 'consignment_id' => ++$bk, 'tracking_code' => "T$bk"]; }, $b)]]; }
+    return ['json' => ['ok' => true]];
+});
+$q1 = sampleOrder($A['bid'], '01711600001', 650);
+$pg = http('GET', "/orders/$q1")->body;
+check('নতুন অর্ডারের পাতাতেই বুকিংয়ের বোতাম', str_contains($pg, '/courier/book') && str_contains($pg, 'কনফার্ম করে কুরিয়ারে বুক করুন') && str_contains($pg, 'name="confirm" value="1"'));
+$r = http('POST', '/courier/book', ['ids' => [$q1], 'courier' => 'steadfast', 'confirm' => '1', 'from' => 'order']);
+$qo = DB::one('SELECT * FROM orders WHERE id = ?', [$q1]);
+check('এক ধাপে কনফার্ম ও বুক, একই পাতায় ফেরে', $qo['status'] === 'booked' && $qo['confirmed_at'] && (int) DB::value('SELECT COUNT(*) FROM shipments WHERE order_id = ?', [$q1]) === 1 && str_ends_with((string) $r->headers['Location'], "/orders/$q1"));
+check('দুটো SMS যায় না', !DB::value("SELECT id FROM sms_logs WHERE order_id = ? AND message LIKE '%কনফার্ম হয়েছে%'", [$q1]));
+http('POST', '/courier/book', ['ids' => [$q1], 'courier' => 'steadfast', 'confirm' => '1', 'from' => 'order']);
+check('আবার চাপলে দ্বিতীয় পার্সেল হয় না', (int) DB::value('SELECT COUNT(*) FROM shipments WHERE order_id = ?', [$q1]) === 1);
+$q2 = sampleOrder($A['bid'], '01711600002'); $q3 = sampleOrder($A['bid'], '01711600003'); $q4 = sampleOrder($A['bid'], '01711600004');
+DB::run('UPDATE customers SET is_blocked = 1 WHERE id = (SELECT customer_id FROM orders WHERE id = ?)', [$q4]);
+check('তালিকাতেও বোতাম', str_contains(http('GET', '/orders')->body, 'formaction="http://test.local/courier/book"'));
+http('POST', '/courier/book', ['ids' => [$q2, $q3, $q4], 'courier' => 'steadfast', 'confirm' => '1', 'from' => 'orders']);
+$qs = fn($i) => DB::value('SELECT status FROM orders WHERE id = ?', [$i]);
+check('একসাথে কয়েকটা, ব্লক করা গ্রাহক বাদ', $qs($q2) === 'booked' && $qs($q3) === 'booked' && $qs($q4) === 'new');
+check('ব্লক করা গ্রাহকের পাতায় বোতাম নেই', !str_contains(http('GET', "/orders/$q4")->body, 'কনফার্ম করে কুরিয়ারে'));
+$q5 = sampleOrder($A['bid'], '01711600005');
+http('POST', '/courier/book', ['ids' => [$q5], 'courier' => 'steadfast']);
+check('confirm না দিলে আগের মতোই নতুন অর্ডার বুক হয় না', $qs($q5) === 'new');
+HttpClient::fake(fn() => ['status' => 400, 'json' => ['message' => 'Invalid']]);
+http('POST', '/courier/book', ['ids' => [$q5], 'courier' => 'steadfast', 'confirm' => '1', 'from' => 'order']);
+check('কুরিয়ার না নিলে কনফার্ম থাকে, হারায় না', $qs($q5) === 'confirmed');
+actAs($B['uid'], $B['bid']);
+$q6 = sampleOrder($A['bid'], '01711600006');
+http('POST', '/courier/book', ['ids' => [$q6], 'courier' => 'steadfast', 'confirm' => '1']);
+check('অন্য দোকান বুক করতে পারে না', $qs($q6) === 'new');
+actAs($A['uid'], $A['bid']);
+HttpClient::fake(null);
+
 section('ফোনে অ্যাপের মতো');
 actAs($A['uid'], $A['bid']);
 $pg = http('GET', '/orders')->body;

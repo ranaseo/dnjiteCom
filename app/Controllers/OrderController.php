@@ -77,7 +77,7 @@ final class OrderController
             'msgs' => OrderMessage::forOrders($b, (string) business()['name'], $orders, $calls), 'msgTpls' => OrderMessage::templates($b), 'smsReady' => SmsService::ready($b),
             'title' => 'অর্ডার', 'orders' => $orders, 'counts' => $counts, 'total' => $total,
             'page' => $page, 'pages' => (int) ceil($total / $per),
-            'calls' => $calls,
+            'calls' => $calls, 'couriers' => Auth::can('courier.book') ? Couriers::configured($b) : [], 'defaultCourier' => Settings::get($b, 'default_courier', 'steadfast'),
             'filters' => compact('status', 'q', 'source', 'from', 'to'),
         ]);
     }
@@ -146,7 +146,7 @@ final class OrderController
             'activity' => DB::all("SELECT a.*, u.name AS user_name FROM activity_logs a LEFT JOIN users u ON u.id = a.user_id WHERE a.business_id = ? AND a.subject_type = 'order' AND a.subject_id = ? ORDER BY a.id DESC LIMIT 30", [$b, $order['id']]),
             'duplicates' => OrderService::duplicates($b, $order['recipient_phone'], (int) $order['id']),
             'fraud' => Auth::can('fraud.check') ? FraudService::check($b, $order['recipient_phone'], false, false) : null,
-            'couriers' => Couriers::configured($b),
+            'couriers' => Couriers::configured($b), 'defaultCourier' => Settings::get($b, 'default_courier', 'steadfast'),
             'calls' => $calls,
             'canCall' => in_array($order['status'], ['new', 'hold'], true) && \App\Services\AutoCall::ready($b),
             'sms' => DB::all('SELECT * FROM sms_logs WHERE order_id = ? ORDER BY id DESC', [$order['id']]),

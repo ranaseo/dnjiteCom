@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Services\SmsService;
+use App\Core\Auth;
 use App\Core\DB;
 use App\Core\Request;
 use App\Core\Response;
@@ -53,7 +55,29 @@ final class CourierController
         if (!isset(Couriers::ALL[$courier])) {
             throw new \InvalidArgumentException('কুরিয়ার বাছাই করুন');
         }
+        // অর্ডারের পাতা বা তালিকা থেকে এক ধাপে: নতুন/হোল্ড অর্ডার আগে কনফার্ম, তারপর বুকিং
+        $wait = [];
+        if ($req->str('confirm') === '1') {
+            if (!Auth::can('orders.confirm')) {
+                throw new \App\Core\HttpError(403);
+            }
+            if (!Couriers::make($courier, bid())->isConfigured()) {
+                throw new \InvalidArgumentException('আগে সেটিংস থেকে ' . Couriers::ALL[$courier] . '-এর API কী দিন');
+            }
+            foreach (array_unique($ids) as $id) {
+                $o = OrderService::find(bid(), $id);
+                if ($o && in_array($o['status'], ['new', 'hold'], true) && (int) DB::value('SELECT is_blocked FROM customers WHERE id = ?', [$o['customer_id']]) !== 1) {
+                    OrderService::changeStatus($o, 'confirmed', null, false);
+                    $wait[] = $id;
+                }
+            }
+        }
         $r = ShipmentService::book(bid(), $ids, $courier);
+        foreach ($wait as $id) {
+            if (isset($r['failed'][$id])) {
+                SmsService::forOrder($id, 'confirmed'); // বুক হয়নি, কিন্তু কনফার্ম হয়েছে
+            }
+        }
         if ($r['booked']) {
             flash('success', bn($r['booked']) . 'টা পার্সেল ' . Couriers::ALL[$courier] . '-এ বুক হয়েছে');
         }
@@ -64,7 +88,10 @@ final class CourierController
             $sids = DB::all('SELECT id FROM shipments WHERE order_id IN (' . implode(',', $ids) . ') AND business_id = ? AND booked_at >= ?', [bid(), date('Y-m-d H:i:s', time() - 600)]);
             redirect('/labels', ['ids' => implode(',', array_column($sids, 'id'))]);
         }
-        redirect('/courier');
+        if ($req->str('from') === 'order') {
+            redirect('/orders/' . $ids[0]);
+        }
+        $req->str('from') === 'orders' ? back() : redirect('/courier');
     }
 
     public function sync(Request $req): never
