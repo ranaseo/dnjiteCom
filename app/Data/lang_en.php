@@ -8,6 +8,12 @@
  */
 return [
     'views' => [
+        'অ্যাপ ইনস্টল' => 'Install app',
+        'DNJ IT eCom অ্যাপ' => 'DNJ IT eCom app',
+        'ইনস্টল' => 'Install',
+        'নিচের Share বোতাম চাপুন, তারপর "Add to Home Screen" বেছে নিন।' => 'Tap the Share button below, then choose "Add to Home Screen".',
+        'ব্রাউজারের ⋮ মেনু চাপুন, তারপর "Install app" বা "Add to Home screen" বেছে নিন। না পেলে Chrome দিয়ে খুলুন।' => 'Open the browser\'s ⋮ menu, then choose "Install app" or "Add to Home screen". If it is not there, open this page in Chrome.',
+        'ফোনে অ্যাপ ইনস্টল করুন' => 'Install the app on your phone',
         'কোন কুরিয়ারে' => 'Which courier',
         'বাছাই করা অর্ডারগুলো কনফার্ম হয়ে এখনই কুরিয়ারে বুক হবে। আগে পাঠানো কোনো অর্ডার থাকলে সেটা আবার বুক হয়ে যাবে। বুক করবেন?' => 'The selected orders will be confirmed and booked with the courier now. Any order you already sent will be booked again. Book them?',
         'কুরিয়ারে বুক করুন' => 'Book courier',

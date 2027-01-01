@@ -2,6 +2,11 @@
  "id": "/",
  "name": "DNJ IT eCom",
  "short_name": "DNJ IT eCom",
+ "description": "অর্ডার, কুরিয়ার, স্টক আর লাভের হিসাব এক জায়গায়",
+ "categories": [
+  "business",
+  "productivity"
+ ],
  "lang": "bn",
  "start_url": "/",
  "scope": "/",
@@ -56,6 +61,29 @@
      "sizes": "192x192"
     }
    ]
+  }
+ ],
+ "screenshots": [
+  {
+   "src": "/assets/app/shot-1.jpg",
+   "sizes": "780x1688",
+   "type": "image/jpeg",
+   "form_factor": "narrow",
+   "label": "আজ কী কী করবেন"
+  },
+  {
+   "src": "/assets/app/shot-2.jpg",
+   "sizes": "780x1688",
+   "type": "image/jpeg",
+   "form_factor": "narrow",
+   "label": "অর্ডার থেকেই কুরিয়ারে বুক"
+  },
+  {
+   "src": "/assets/app/shot-3.jpg",
+   "sizes": "780x1688",
+   "type": "image/jpeg",
+   "form_factor": "narrow",
+   "label": "প্রতিদিনের খরচ আর বিক্রি"
   }
  ]
 }

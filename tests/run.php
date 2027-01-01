@@ -1717,9 +1717,12 @@ actAs($A['uid'], $A['bid']);
 $pg = http('GET', '/orders')->body;
 $mf = json_decode((string) file_get_contents(BASE_PATH . '/public/assets/app/app.webmanifest'), true);
 check('হোম স্ক্রিনে যোগ করা যায়, আইকনগুলো আছে', str_contains($pg, 'rel="manifest"') && $mf['display'] === 'standalone' && !array_filter($mf['icons'], fn($i) => !is_file(BASE_PATH . '/public' . $i['src'])));
+check('ইনস্টলের বার্তা আছে, স্টোরের পাতায় নেই', str_contains($pg, 'id="instBar"') && str_contains($pg, 'data-install') && str_contains($pg, 'app/install.js') && !str_contains(http('GET', "/$aslug", [], $sh)->body, 'instBar'));
+check('ইনস্টলের ফাইলগুলো আছে', is_file(BASE_PATH . '/public/sw.js') && is_file(BASE_PATH . '/public/assets/app/offline.html') && !array_filter($mf['screenshots'], fn($i) => !is_file(BASE_PATH . '/public' . $i['src'])));
 check('নিচের মেনু আছে, স্টোরের পাতায় নেই', str_contains($pg, 'data-menu') && !str_contains(http('GET', "/$aslug", [], $sh)->body, 'app.webmanifest'));
 check('প্যানেলে নতুন লোগো', str_contains($pg, 'app/logo.svg') && str_contains($pg, 'app/favicon.svg'));
 Auth::logout();
+check('লগইন আর হোমপেজেও ইনস্টলের বার্তা', str_contains(http('GET', '/login')->body, 'instBar') && str_contains(http('GET', '/')->body, 'instBar'));
 check('লগইন পাতা থেকেও যোগ করা যায়', str_contains(http('GET', '/login')->body, 'rel="manifest"') && str_contains(http('GET', '/')->body, 'rel="manifest"'));
 
 section('ভাষা: বাংলা | English');

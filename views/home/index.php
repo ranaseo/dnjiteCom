@@ -248,5 +248,6 @@ $history = [
   calc();
 })();
 </script>
+<?= App\Core\View::partial('layouts/_install') ?>
 </body>
 </html>

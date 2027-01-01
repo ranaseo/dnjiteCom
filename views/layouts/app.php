@@ -72,6 +72,7 @@ if ($reviewer) {
         <?php endif; ?>
       <?php endforeach; ?>
     </nav>
+    <div class="p-3 border-t border-slate-100" data-install hidden><button type="button" class="btn w-full"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg> ফোনে অ্যাপ ইনস্টল করুন</button></div>
     <div class="p-3 border-t border-slate-100 text-xs text-slate-400">সংস্করণ ০.১ (MVP)</div>
   </aside>
   <div id="backdrop" class="no-print fixed inset-0 z-30 bg-slate-900/40 hidden lg:hidden"></div>
@@ -137,5 +138,6 @@ if ($reviewer) {
 </nav>
 <?php endif; ?>
 <script src="<?= e(asset(App\Services\Lang::isEnglish() ? 'app.en.js' : 'app.js')) ?>"></script>
+<?= App\Core\View::partial('layouts/_install') ?>
 </body>
 </html>
