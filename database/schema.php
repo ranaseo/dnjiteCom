@@ -647,4 +647,20 @@ return [
         ],
         'indexes' => [['business_id,mid', true], ['chat_id', false]],
     ],
+    // নোটিফিকেশন চালু করা ফোন/ব্রাউজার (App\Services\PhoneNotice)
+    'push_devices' => [
+        'columns' => [
+            'id' => 'id',
+            'user_id' => 'fk',
+            'hash' => 'string:64',
+            'endpoint' => 'text',
+            'p256dh' => 'string:120',
+            'auth' => 'string:40',
+            'agent' => 'string:200|null',
+            'lang' => 'string:2|default:bn',
+            'seen_at' => 'datetime|null',
+            'created_at' => 'datetime|null',
+        ],
+        'indexes' => [['hash', true], ['user_id', false]],
+    ],
 ];

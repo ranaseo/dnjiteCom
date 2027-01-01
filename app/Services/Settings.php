@@ -15,7 +15,7 @@ final class Settings
         'pathao_access_token', 'pathao_refresh_token', 'pathao_webhook_secret',
         'sms_api_key',
         'meta_capi_token', 'tiktok_access_token', 'ga4_api_secret', 'telegram_bot_token', 'gsheet_url', 'messenger_page_token', 'messenger_app_secret',
-        'awaj_api_token', 'wa_token', 'wa_app_secret', 'fbads_token',
+        'awaj_api_token', 'wa_token', 'wa_app_secret', 'fbads_token', 'push_vapid_key',
     ];
 
     /** @var array<int,array<string,?string>> */

@@ -17,6 +17,8 @@ use App\Core\Request;
 use App\Kernel;
 use App\Services\FacebookAds;
 use App\Services\Todo;
+use App\Services\WebPush;
+use App\Services\PhoneNotice;
 use App\Services\OrderMessage;
 use App\Services\AutoCall;
 use App\Services\Couriers\StatusMap;
@@ -1710,6 +1712,79 @@ $q6 = sampleOrder($A['bid'], '01711600006');
 http('POST', '/courier/book', ['ids' => [$q6], 'courier' => 'steadfast', 'confirm' => '1']);
 check('অন্য দোকান বুক করতে পারে না', $qs($q6) === 'new');
 actAs($A['uid'], $A['bid']);
+HttpClient::fake(null);
+
+section('ফোনের নোটিফিকেশন');
+// নকল ফোন: নিজের চাবি দিয়ে বার্তা খোলে
+$mkPhone = function (string $n) {
+    $k = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC, 'private_key_bits' => 2048, 'config' => BASE_PATH . '/app/Data/openssl.cnf']); $ec = openssl_pkey_get_details($k)['ec'];
+    $pub = "\x04" . str_pad($ec['x'], 32, "\0", STR_PAD_LEFT) . str_pad($ec['y'], 32, "\0", STR_PAD_LEFT); $auth = random_bytes(16);
+    return ['k' => $k, 'pub' => $pub, 'auth' => $auth, 'form' => ['endpoint' => "https://fcm.googleapis.com/fcm/send/$n", 'p256dh' => WebPush::b64($pub), 'auth' => WebPush::b64($auth)]];
+};
+$openMsg = function (array $ph, string $body): ?array {
+    $as = substr($body, 21, 65);
+    $pem = "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode(hex2bin('3059301306072a8648ce3d020106082a8648ce3d030107034200') . $as), 64, "\n") . "-----END PUBLIC KEY-----\n";
+    $ikm = hash_hkdf('sha256', openssl_pkey_derive(openssl_pkey_get_public($pem), $ph['k']), 32, "WebPush: info\0" . $ph['pub'] . $as, $ph['auth']);
+    $salt = substr($body, 0, 16);
+    $p = openssl_decrypt(substr($body, 86, -16), 'aes-128-gcm', hash_hkdf('sha256', $ikm, 16, "Content-Encoding: aes128gcm\0", $salt), OPENSSL_RAW_DATA, hash_hkdf('sha256', $ikm, 12, "Content-Encoding: nonce\0", $salt), substr($body, -16));
+    return $p === false ? null : json_decode(rtrim($p, "\x02"), true);
+};
+$pushes = fn() => array_values(array_filter(HttpClient::$sent, fn($x) => str_contains($x['url'], 'fcm.googleapis.com')));
+$gone = false;
+HttpClient::fake(function ($m, $u) use (&$gone) { return ['status' => str_contains($u, 'fcm') ? ($gone ? 410 : 201) : 200, 'json' => ['ok' => true]]; });
+$nA = makeBusiness('Notice', '01811333444'); $nb = $nA['bid'];
+actAs($nA['uid'], $nb);
+$ph = $mkPhone('owner');
+check('চাবি একটাই থাকে, গোপনটা এনক্রিপ্ট করা', ($k1 = http('GET', '/notice/key')->body) === http('GET', '/notice/key')->body && strlen(WebPush::unb64(json_decode($k1, true)['key'])) === 65 && !str_contains((string) DB::value('SELECT value FROM settings WHERE ' . DB::ident('key') . " = 'push_vapid_key'"), 'PRIVATE'));
+$r = http('POST', '/notice/subscribe', ['endpoint' => 'https://evil.example/x'] + $ph['form']);
+check('ব্রাউজারের সার্ভার ছাড়া অন্য ঠিকানা নেয় না', !DB::value('SELECT COUNT(*) FROM push_devices') && !WebPush::validEndpoint('https://fcm.googleapis.com.evil.io/x') && !WebPush::validEndpoint('http://fcm.googleapis.com/x') && WebPush::validEndpoint('https://web.push.apple.com/Qx'));
+http('POST', '/notice/subscribe', $ph['form'] + ['hello' => '1']);
+check('চালু করলে সাথে সাথে পরীক্ষার বার্তা যায়', ($openMsg($ph, $pushes()[0]['body'])['title'] ?? '') === 'নোটিফিকেশন চালু হয়েছে');
+http('POST', '/notice/subscribe', $ph['form']);
+check('একই ফোন একবারই থাকে', (int) DB::value('SELECT COUNT(*) FROM push_devices') === 1);
+HttpClient::$sent = [];
+sampleOrder($nb, '01711700001', 300);
+Outbox::drain(5, 50);
+check('নিজে তোলা অর্ডারের খবর নিজের ফোনে আসে না', $pushes() === []);
+Auth::logout();
+$no = sampleOrder($nb, '01711700002', 300);
+Outbox::drain(5, 50);
+$m1 = $openMsg($ph, $pushes()[0]['body']);
+check('ওয়েবসাইটের অর্ডারে খবর যায়: টাকা, দোকান, পণ্য', count($pushes()) === 1 && $m1['title'] === 'নতুন অর্ডার ৳৭০০ · Notice Shop' && str_contains($m1['body'], 'থ্রি-পিস × ২') && $m1['url'] === "/notice/order/$no");
+check('বার্তায় ফোন নম্বর যায় না', !str_contains(json_encode($m1), '01711700002'));
+App\Services\Events::orderCreated($no); Outbox::drain(5, 50);
+check('একই অর্ডারের খবর দুবার নয়', count($pushes()) === 1);
+// কর্মী, রিভিউয়ার, অন্য দোকান
+$ph2 = $mkPhone('staff'); $ph3 = $mkPhone('other');
+PhoneNotice::subscribe($A['uid'], ...array_values($ph2['form']) + [3 => '', 4 => '']); PhoneNotice::subscribe($B['uid'], ...array_values($ph3['form']) + [3 => '', 4 => 'en']);
+$su = DB::insert('business_user', ['business_id' => $nb, 'user_id' => $A['uid'], 'role' => 'packer']);
+HttpClient::$sent = []; sampleOrder($nb, '01711700003'); Outbox::drain(5, 50);
+check('দোকানের কর্মী পায়, অন্য দোকান পায় না', array_map(fn($x) => basename($x['url']), $pushes()) === ['owner', 'staff']);
+DB::update('business_user', ['role' => 'reviewer'], ['id' => $su]);
+HttpClient::$sent = []; $no = sampleOrder($nb, '01711700004'); Outbox::drain(5, 50);
+check('রিভিউয়ার পায় না', count($pushes()) === 1);
+DB::update('business_user', ['role' => 'packer'], ['id' => $su]);
+// নোটিফিকেশনে চাপ
+actAs($A['uid'], $A['bid']);
+$r = http('GET', "/notice/order/$no");
+check('চাপলে ঠিক দোকানের অর্ডার খোলে', str_ends_with((string) $r->headers['Location'], "/orders/$no") && (int) $_SESSION['business_id'] === $nb);
+actAs($B['uid'], $B['bid']);
+check('অন্য দোকানের অর্ডার খোলে না', http('GET', "/notice/order/$no")->status === 404 && (int) $_SESSION['business_id'] === $B['bid']);
+// লগআউট আর মুছে ফেলা
+actAs($nA['uid'], $nb);
+http('POST', '/notice/subscribe', $ph['form']);
+http('POST', '/logout');
+check('লগআউট করলে ওই ফোনে আর যায় না', !DB::value('SELECT id FROM push_devices WHERE user_id = ?', [$nA['uid']]));
+$gone = true; HttpClient::$sent = [];
+sampleOrder($nb, '01711700005'); Outbox::drain(5, 50);
+check('অ্যাপ মুছে ফেলা ফোন নিজে বাদ যায়', count($pushes()) === 1 && !DB::value('SELECT id FROM push_devices WHERE user_id = ?', [$A['uid']]));
+App\Services\Events::$muted = true; $gone = false; PhoneNotice::subscribe($nA['uid'], ...array_values($ph['form']) + [3 => '', 4 => '']); HttpClient::$sent = []; $_SESSION = []; Auth::refresh();
+sampleOrder($nb, '01711700006'); Outbox::drain(5, 50); App\Services\Events::$muted = false;
+check('পুরোনো অর্ডার আনার সময় খবর যায় না', $pushes() === []);
+DB::run('DELETE FROM push_devices'); DB::delete('business_user', ['id' => $su]);
+actAs($A['uid'], $A['bid']);
+$pg = http('GET', '/')->body;
+check('ড্যাশবোর্ড ও মেনুতে চালু করার বোতাম', str_contains($pg, 'data-push-card') && str_contains($pg, 'data-push-row') && str_contains($pg, 'app/push.js') && is_file(BASE_PATH . '/public/assets/app/badge-96.png'));
 HttpClient::fake(null);
 
 section('ফোনে অ্যাপের মতো');

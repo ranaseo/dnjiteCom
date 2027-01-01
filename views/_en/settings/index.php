@@ -19,7 +19,7 @@ $outboxTable = function (array $rows, string $tab): string {
     $label = ['sent' => 'Sent', 'pending' => 'Waiting', 'sending' => 'Sending', 'failed' => 'Failed'];
     $h = '<div class="overflow-x-auto"><table class="tbl"><tr><th>Where</th><th>Orders</th><th>Status</th><th>Time</th><th></th></tr>';
     foreach ($rows as $r) {
-        $h .= '<tr><td>' . te(['meta' => 'Meta', 'tiktok' => 'TikTok', 'ga4' => 'GA4', 'telegram' => 'Telegram', 'gsheet' => 'Google Sheet', 'site' => 'Website'][$r['kind']] ?? $r['kind']) . '</td>'
+        $h .= '<tr><td>' . te(['meta' => 'Meta', 'tiktok' => 'TikTok', 'ga4' => 'GA4', 'telegram' => 'Telegram', 'gsheet' => 'Google Sheet', 'site' => 'Website', 'push' => 'Phone'][$r['kind']] ?? $r['kind']) . '</td>'
             . '<td class="text-sm">' . te((string) $r['label']) . '</td>'
             . '<td><span class="badge ' . ($badge[$r['status']] ?? '') . '">' . te($label[$r['status']] ?? $r['status']) . '</span>'
             . ($r['last_error'] ? '<div class="text-xs text-rose-700 mt-1 max-w-72">' . te($r['last_error']) . '</div>' : '') . '</td>'

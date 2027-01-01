@@ -8,6 +8,19 @@
  */
 return [
     'views' => [
+        'নোটিফিকেশন চালু করুন' => 'Turn on notifications',
+        'নোটিফিকেশন চালু আছে' => 'Notifications are on',
+        'নতুন অর্ডার এলেই ফোনে জানুন' => 'Get new orders on your phone',
+        'অ্যাপ বন্ধ থাকলেও নোটিফিকেশন আসবে।' => 'Notifications arrive even when the app is closed.',
+        'চালু করুন' => 'Turn on',
+        'পরে' => 'Later',
+        'চালু করা হচ্ছে…' => 'Turning on…',
+        'চালু হয়েছে। এখনই একটা পরীক্ষার নোটিফিকেশন আসার কথা। না এলে ফোনের সেটিংসে Chrome-এর নোটিফিকেশন চালু আছে কি না দেখুন।' => 'It is on. A test notification should arrive now. If it does not, check that notifications for Chrome are on in your phone settings.',
+        'এই ফোনে নোটিফিকেশন বন্ধ করা হয়েছে।' => 'Notifications are off on this phone.',
+        'নোটিফিকেশনের অনুমতি বন্ধ আছে। ঠিকানার ঘরের পাশের চিহ্ন চেপে Permissions থেকে Notifications চালু করুন, তারপর আবার চাপুন।' => 'Notifications are blocked. Tap the icon beside the address bar, turn on Notifications under Permissions, then try again.',
+        'iPhone-এ আগে Share থেকে "Add to Home Screen" দিন, তারপর ওই আইকন থেকে খুলে আবার চাপুন।' => 'On iPhone, first choose "Add to Home Screen" from Share, then open it from that icon and try again.',
+        'এই ব্রাউজারে নোটিফিকেশন চলে না। Chrome দিয়ে খুলুন।' => 'This browser does not support notifications. Open the panel in Chrome.',
+        'চালু করা গেল না। নেট দেখে একটু পরে আবার চেষ্টা করুন।' => 'Could not turn it on. Check your internet and try again shortly.',
         'অ্যাপ ইনস্টল' => 'Install app',
         'DNJ IT eCom অ্যাপ' => 'DNJ IT eCom app',
         'ইনস্টল' => 'Install',
@@ -1406,6 +1419,7 @@ return [
         'দোকানে যুক্ত আছে, এখানেও নিলে খরচ দুই দোকানেই গোনা হবে' => 'already uses this account. Picking it here too counts the spend in both shops',
     ],
     'app' => [
+        'এই ব্রাউজারে নোটিফিকেশন চালু করা গেল না' => 'Could not turn on notifications in this browser',
         'আগে সেটিংস থেকে {}-এর API কী দিন' => 'Add the {} API key in Settings first',
         'ওই দোকানের টোকেন ব্যবহার করা যাবে না' => 'That shop\'s token cannot be used here',
         'ফেসবুক অ্যাড অ্যাকাউন্ট সরানো হয়েছে। আগে আসা খরচ থেকে যাবে' => 'Facebook ad account removed. Spend already fetched stays',

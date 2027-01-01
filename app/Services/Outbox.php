@@ -30,6 +30,7 @@ final class Outbox
             Telegram::registerHandler();
             GoogleSheets::registerHandler();
             SiteStatus::registerHandler();
+            PhoneNotice::registerHandler();
         }
     }
 
@@ -123,7 +124,7 @@ final class Outbox
                 $inv[(int) $o['id']] = $o['invoice'];
             }
         }
-        $what = ['confirmed' => 'কনফার্ম', 'delivered' => 'ডেলিভারি', 'tg:new' => 'নতুন অর্ডার', 'tg:cancelled' => 'বাতিল', 'tg:delivered' => 'ডেলিভারি', 'tg:returned' => 'রিটার্ন', 'gs' => 'শিটে আপডেট', 'site' => 'ওয়েবসাইটে আপডেট'];
+        $what = ['confirmed' => 'কনফার্ম', 'delivered' => 'ডেলিভারি', 'tg:new' => 'নতুন অর্ডার', 'tg:cancelled' => 'বাতিল', 'tg:delivered' => 'ডেলিভারি', 'tg:returned' => 'রিটার্ন', 'gs' => 'শিটে আপডেট', 'site' => 'ওয়েবসাইটে আপডেট', 'push' => 'নতুন অর্ডার'];
         foreach ($rows as &$r) {
             $r['label'] = (string) $r['ref'];
             if (preg_match('/^order:(\d+):(.+)$/', (string) $r['ref'], $m)) {

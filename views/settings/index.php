@@ -19,7 +19,7 @@ $outboxTable = function (array $rows, string $tab): string {
     $label = ['sent' => 'পাঠানো হয়েছে', 'pending' => 'অপেক্ষায়', 'sending' => 'পাঠানো হচ্ছে', 'failed' => 'ব্যর্থ'];
     $h = '<div class="overflow-x-auto"><table class="tbl"><tr><th>কোথায়</th><th>অর্ডার</th><th>অবস্থা</th><th>সময়</th><th></th></tr>';
     foreach ($rows as $r) {
-        $h .= '<tr><td>' . e(['meta' => 'Meta', 'tiktok' => 'TikTok', 'ga4' => 'GA4', 'telegram' => 'Telegram', 'gsheet' => 'Google Sheet', 'site' => 'Website'][$r['kind']] ?? $r['kind']) . '</td>'
+        $h .= '<tr><td>' . e(['meta' => 'Meta', 'tiktok' => 'TikTok', 'ga4' => 'GA4', 'telegram' => 'Telegram', 'gsheet' => 'Google Sheet', 'site' => 'Website', 'push' => 'ফোন'][$r['kind']] ?? $r['kind']) . '</td>'
             . '<td class="text-sm">' . e((string) $r['label']) . '</td>'
             . '<td><span class="badge ' . ($badge[$r['status']] ?? '') . '">' . e($label[$r['status']] ?? $r['status']) . '</span>'
             . ($r['last_error'] ? '<div class="text-xs text-rose-700 mt-1 max-w-72">' . e($r['last_error']) . '</div>' : '') . '</td>'

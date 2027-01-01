@@ -28,6 +28,7 @@ final class Events
         self::safe(fn() => IncompleteService::markConverted($order));
         self::safe(fn() => Messenger::markConverted($order));
         self::safe(fn() => Telegram::onEvent($order, 'new'));
+        self::safe(fn() => PhoneNotice::onOrder($order));
         self::safe(fn() => GoogleSheets::onEvent($order));
         self::safe(fn() => AutoCall::onOrderCreated($order));
         if ($order['status'] !== 'new') {

@@ -48,6 +48,7 @@ final class AuthController
 
     public function logout(Request $req): never
     {
+        \App\Services\PhoneNotice::onLogout();
         Auth::logout();
         redirect('/login');
     }

@@ -1,0 +1,4 @@
+# Vercel-এর PHP-তে openssl.cnf নাও থাকতে পারে, তখন openssl_pkey_new() ব্যর্থ হয়। এইটুকুই যথেষ্ট।
+[req]
+distinguished_name = dn
+[dn]

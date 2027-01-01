@@ -11,6 +11,12 @@ $max = max(1, max(array_column($daily, 'orders')));
   <?php if (can('orders.edit')): ?><a href="<?= e(url('orders/create')) ?>" class="btn btn-primary">+ New order</a><?php endif; ?>
 </div>
 
+<?php if (can('orders.view')): ?>
+<div class="card card-b flex flex-wrap items-center gap-3" data-push-card hidden>
+  <div class="min-w-0 flex-1 basis-56"><p class="font-semibold text-slate-900">Get new orders on your phone</p><p class="text-sm text-slate-600">Notifications arrive even when the app is closed.</p></div>
+  <div class="flex gap-2 w-full sm:w-auto"><button type="button" class="btn btn-primary flex-1 sm:flex-none" data-push>Turn on</button><button type="button" class="btn" data-push-later>Later</button></div>
+</div>
+<?php endif; ?>
 <?= App\Core\View::partial('dashboard/_todo', compact('todo', 'msgTpls', 'smsReady')) ?>
 
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">

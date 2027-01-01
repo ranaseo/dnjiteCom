@@ -60,6 +60,12 @@ $r->group(['auth', 'csrf'], function ($r) {
     $r->post('/business/select', [AuthController::class, 'switchBusiness']);
     $r->post('/business/create', [AuthController::class, 'createBusiness']);
 
+    // ফোনের নোটিফিকেশন (নিজের ফোনের জন্য, তাই আলাদা অনুমতি লাগে না)
+    $r->get('/notice/key', [App\Controllers\NoticeController::class, 'key']);
+    $r->post('/notice/subscribe', [App\Controllers\NoticeController::class, 'subscribe']);
+    $r->post('/notice/unsubscribe', [App\Controllers\NoticeController::class, 'unsubscribe']);
+    $r->get('/notice/order/{id}', [App\Controllers\NoticeController::class, 'order'], ['perm:orders.view']);
+
     // অর্ডার
     $r->get('/orders', [OrderController::class, 'index'], ['perm:orders.view']);
     $r->get('/orders/create', [OrderController::class, 'create'], ['perm:orders.edit']);

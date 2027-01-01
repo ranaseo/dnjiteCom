@@ -72,7 +72,8 @@ if ($reviewer) {
         <?php endif; ?>
       <?php endforeach; ?>
     </nav>
-    <div class="p-3 border-t border-slate-100" data-install hidden><button type="button" class="btn w-full"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg> Install the app on your phone</button></div>
+    <?php if (can('orders.view')): ?><div class="px-3 pt-3 border-t border-slate-100" data-push-row hidden><button type="button" class="btn w-full" data-push aria-pressed="false"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 10-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9zM10 20a2.2 2.2 0 004 0"/></svg> <span data-push-off>Turn on notifications</span><span data-push-on hidden>Notifications are on</span></button></div><?php endif; ?>
+    <div class="p-3" data-install hidden><button type="button" class="btn w-full"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg> Install the app on your phone</button></div>
     <div class="p-3 border-t border-slate-100 text-xs text-slate-400">Version 0.1 (MVP)</div>
   </aside>
   <div id="backdrop" class="no-print fixed inset-0 z-30 bg-slate-900/40 hidden lg:hidden"></div>
@@ -138,6 +139,7 @@ if ($reviewer) {
 </nav>
 <?php endif; ?>
 <script src="<?= e(asset(App\Services\Lang::isEnglish() ? 'app.en.js' : 'app.js')) ?>"></script>
+<?php if (!empty($biz) && can('orders.view')): ?><?= App\Core\View::partial('layouts/_push') ?><?php endif; ?>
 <?= App\Core\View::partial('layouts/_install') ?>
 </body>
 </html>
